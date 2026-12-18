@@ -4,7 +4,7 @@ import android.content.Context
 
 object Prefs {
     /** PIN საიდუმლო გასასვლელისთვის */
-    const val EXIT_PIN = "1234"
+    const val EXIT_PIN = "1705"
 
     private fun p(c: Context) = c.getSharedPreferences("kiosk", Context.MODE_PRIVATE)
 
