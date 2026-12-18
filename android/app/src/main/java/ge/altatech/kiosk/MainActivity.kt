@@ -41,7 +41,7 @@ import java.io.File
  *  - სრულეკრანიანი რეკლამა (Immersive Sticky), loop, muted;
  *  - ეკრანზე შეხება → რეკლამა იმალება და კლიენტი ტელეფონს იყენებს;
  *  - KioskAccessibilityService 30 წამის უმოქმედობის შემდეგ რეკლამას აბრუნებს;
- *  - ზედა-მარცხენა კუთხეში 5 სწრაფი შეხება → PIN (1234) → კიოსკი ითიშება.
+ *  - ზედა-მარცხენა კუთხეში 5 სწრაფი შეხება → PIN (1705) → კიოსკი ითიშება.
  */
 @SuppressLint("UnsafeOptInUsageError")
 class MainActivity : AppCompatActivity() {
