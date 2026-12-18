@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; media-src file: 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'" />
+  <title>AltaKiosk</title>
+  <style>
+    html, body {
+      margin: 0; padding: 0; width: 100vw; height: 100vh; overflow: hidden;
+      background: #000;
+      cursor: none !important;
+      user-select: none; -webkit-user-select: none;
+      pointer-events: none;           /* მაუსი / შეხება / სქროლი — სრულად გათიშული */
+      touch-action: none;
+      -webkit-user-drag: none;
+    }
+    * { cursor: none !important; pointer-events: none !important; user-select: none !important; }
+    video {
+      position: fixed; inset: 0;
+      width: 100vw; height: 100vh;
+      object-fit: cover;              /* მთელ ეკრანზე, შავი ჩარჩოების გარეშე */
+      background: #000;
+    }
+    #status {
+      position: fixed; bottom: 16px; right: 20px;
+      font: 14px system-ui, sans-serif; color: #555;
+    }
+  </style>
+</head>
+<body>
+  <video id="v" autoplay muted loop playsinline disablepictureinpicture disableremoteplayback preload="auto"></video>
+  <div id="status">იტვირთება…</div>
+  <script src="renderer.js"></script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+{
+  "name": "alta-kiosk",
+  "productName": "AltaKiosk",
+  "version": "1.0.0",
+  "description": "AltaTech Kiosk / Digital Signage video player",
+  "author": "AltaTech <techalta9@users.noreply.github.com>",
+  "license": "UNLICENSED",
+  "homepage": "https://github.com/techalta9-ui/AltaTech1",
+  "repository": "https://github.com/techalta9-ui/AltaTech1",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "cross-env KIOSK_DEV=1 electron .",
+    "dist:win": "electron-builder --win nsis --x64 --publish never",
+    "dist:linux": "electron-builder --linux deb AppImage --x64 --publish never",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "cross-env": "^7.0.3",
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "ge.altatech.kiosk",
+    "productName": "AltaKiosk",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "src/win/**",
+      "src/watchdog.js"
+    ],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "artifactName": "AltaKiosk-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "linux": {
+      "target": ["deb", "AppImage"],
+      "category": "Video",
+      "maintainer": "AltaTech <techalta9@users.noreply.github.com>",
+      "artifactName": "AltaKiosk-${version}-${arch}.${ext}"
+    },
+    "deb": {
+      "depends": ["libnotify4", "libxtst6", "libnss3"]
+    }
+  }
+}
