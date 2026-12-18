@@ -13,7 +13,9 @@ class Updater(private val context: Context) {
 
     companion object {
         const val VERSION_URL = "https://raw.githubusercontent.com/techalta9-ui/AltaTech1/main/version.json"
-        // მთავარი წყარო: ბოლო Release-ის video.mp4 — ახალი ვიდეოსთვის საკმარისია მისი ატვირთვა
+        // მთავარი წყარო: GitHub API — ბოლო Release-ის video.mp4 (ან ნებისმიერი .mp4)
+        const val RELEASES_API_URL = "https://api.github.com/repos/techalta9-ui/AltaTech1/releases/latest"
+        // სარეზერვო: ბოლო Release-ის video.mp4 — ახალი ვიდეოსთვის საკმარისია მისი ატვირთვა
         const val LATEST_VIDEO_URL = "https://github.com/techalta9-ui/AltaTech1/releases/latest/download/video.mp4"
         // სარეზერვო, თუ video.mp4 ჯერ არ არის
         const val DEFAULT_VIDEO_URL = "https://github.com/techalta9-ui/AltaTech1/releases/download/v1/Alta.iPhone.Giveaway.mp4"
@@ -120,20 +122,80 @@ class Updater(private val context: Context) {
         return target
     }
 
+    private data class Found(val url: String, val key: String)
+
+    /**
+     * GitHub API: ბოლო Release-ის video.mp4 ან ყველაზე ბოლოს ატვირთული .mp4.
+     * ETag-ით: 304 პასუხი 60/სთ ლიმიტში არ ითვლება. null — Release/ვიდეო არ არის; exception — API მიუწვდომელია.
+     */
+    private fun latestFromApi(): Found? {
+        val c = (URL(RELEASES_API_URL).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15_000; readTimeout = 30_000; useCaches = false
+            setRequestProperty("Accept", "application/vnd.github+json")
+            setRequestProperty("User-Agent", "AltaKiosk")
+            val etag = prefs.getString("apiEtag", null)
+            if (etag != null && prefs.getString("apiUrl", null) != null) setRequestProperty("If-None-Match", etag)
+        }
+        var url: String
+        var id: String
+        try {
+            when (c.responseCode) {
+                304 -> {
+                    url = prefs.getString("apiUrl", null) ?: return null
+                    id = prefs.getString("apiId", null) ?: return null
+                }
+                404 -> return null
+                200 -> {
+                    val assets = JSONObject(c.inputStream.bufferedReader().readText()).optJSONArray("assets")
+                        ?: return null
+                    val mp4 = (0 until assets.length()).map { assets.getJSONObject(it) }
+                        .filter { it.optString("name").lowercase().endsWith(".mp4") }
+                    val a = mp4.firstOrNull { it.optString("name").equals("video.mp4", ignoreCase = true) }
+                        ?: mp4.maxByOrNull { it.optString("updated_at") }
+                        ?: run { prefs.edit().remove("apiEtag").remove("apiUrl").remove("apiId").apply(); return null }
+                    url = a.getString("browser_download_url")
+                    id = "${a.getLong("id")}:${a.optString("updated_at")}"
+                    prefs.edit().putString("apiEtag", c.getHeaderField("ETag")).putString("apiUrl", url)
+                        .putString("apiId", id).apply()
+                }
+                else -> throw IllegalStateException("GitHub API HTTP ${c.responseCode}")
+            }
+        } finally { c.disconnect() }
+
+        // ფაილის უნიკალური გასაღები — ერთხელ ვადგენთ თითოეულ ასეტზე
+        if (prefs.getString("apiKeyFor", null) != id) {
+            val key = resolveAssetKey(url) ?: "api:$id"
+            prefs.edit().putString("apiKeyFor", id).putString("apiKey", key).apply()
+        }
+        return Found(url, prefs.getString("apiKey", null)!!)
+    }
+
+    /**
+     * რიგი: version.json-ის videoUrl → GitHub API → (API მიუწვდომელია და ვიდეო არ გვაქვს)
+     * releases/latest/download/video.mp4 → v1 ვიდეო
+     */
     suspend fun checkOnce(): Result = withContext(Dispatchers.IO) {
         val local = readState()
-        val remote = fetchRemote()
-        // რიგი: version.json-ის videoUrl → ბოლო Release-ის video.mp4 → თავდაპირველი ვიდეო
-        var videoUrl: String? = null
-        var key: String? = null
-        for (u in listOfNotNull(remote.videoUrl, LATEST_VIDEO_URL, DEFAULT_VIDEO_URL)) {
-            key = resolveAssetKey(u)
-            if (key != null) { videoUrl = u; break }
+        val remote = try { fetchRemote() } catch (_: Exception) { Remote(null, null) }
+
+        var found: Found? = remote.videoUrl?.let { u -> resolveAssetKey(u)?.let { Found(u, it) } }
+        if (found == null) {
+            try {
+                found = latestFromApi()
+            } catch (e: Exception) {
+                if (local != null) return@withContext Result(local, remote, false) // ლიმიტი — ამ ციკლს ვტოვებთ
+            }
         }
-        if (key == null || videoUrl == null) throw IllegalStateException("video not found on GitHub")
-        if (local != null && local.version == key) return@withContext Result(local, remote, false)
-        val file = download(videoUrl, key)
-        val state = State(key, videoUrl, file)
+        if (found == null) {
+            for (u in listOf(LATEST_VIDEO_URL, DEFAULT_VIDEO_URL)) {
+                val k = resolveAssetKey(u)
+                if (k != null) { found = Found(u, k); break }
+            }
+        }
+        val f = found ?: throw IllegalStateException("video not found on GitHub")
+        if (local != null && local.version == f.key) return@withContext Result(local, remote, false)
+        val file = download(f.url, f.key)
+        val state = State(f.key, f.url, file)
         saveState(state)
         dir.listFiles()?.forEach { if (it.name.startsWith("video-") && it != file) it.delete() }
         Result(state, remote, true)

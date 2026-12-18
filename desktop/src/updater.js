@@ -119,27 +119,90 @@ function cleanup(keepPath) {
   } catch (_) {}
 }
 
+// ---------- GitHub API: ბოლო Release-ის ვიდეო ----------
+// ETag-ით ვინახავთ პასუხს: 304 პასუხი GitHub-ის 60/სთ ლიმიტში არ ითვლება,
+// ამიტომ ერთ IP-ზე ბევრი მოწყობილობაც პრობლემას არ ქმნის.
+const apiCacheFile = () => path.join(dataDir(), 'api-cache.json');
+function readApiCache() { try { return JSON.parse(fs.readFileSync(apiCacheFile(), 'utf8')); } catch (_) { return {}; } }
+function writeApiCache(c) { fs.mkdirSync(dataDir(), { recursive: true }); fs.writeFileSync(apiCacheFile(), JSON.stringify(c, null, 2)); }
+
+function pickVideoAsset(assets) {
+  const mp4 = (assets || []).filter((a) => /\.mp4$/i.test(a.name) && a.state !== 'starter');
+  if (!mp4.length) return null;
+  // ჯერ video.mp4, თუ არა — ყველაზე ბოლოს ატვირთული .mp4
+  return mp4.find((a) => a.name.toLowerCase() === 'video.mp4') ||
+    mp4.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))[0];
+}
+
+/** აბრუნებს { url, key } ან null (Release/ვიდეო არ არის). შეცდომა — API მიუწვდომელია/ლიმიტი. */
+async function latestFromApi() {
+  const cache = readApiCache();
+  const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'AltaKiosk' };
+  if (cache.etag && cache.asset) headers['If-None-Match'] = cache.etag;
+  const res = await net.fetch(cfg.RELEASES_API_URL, { headers, cache: 'no-store' });
+
+  let asset;
+  if (res.status === 304 && cache.asset) {
+    asset = cache.asset;
+  } else if (res.status === 404) {
+    return null;                                   // Release ჯერ არ არის
+  } else if (res.ok) {
+    const rel = await res.json();
+    const a = pickVideoAsset(rel.assets);
+    if (!a) { writeApiCache({}); return null; }
+    asset = { id: a.id, name: a.name, updated_at: a.updated_at, url: a.browser_download_url };
+    writeApiCache({ etag: res.headers.get('etag'), asset, keys: cache.keys || {} });
+  } else {
+    throw new Error(`GitHub API HTTP ${res.status}`); // 403/429 = ლიმიტი
+  }
+
+  // ფაილის უნიკალური გასაღები (ერთხელ ვადგენთ თითოეულ ასეტზე და ვიმახსოვრებთ)
+  const c = readApiCache();
+  c.keys = c.keys || {};
+  const id = `${asset.id}:${asset.updated_at}`;
+  if (!c.keys[id]) {
+    c.keys = { [id]: (await resolveAssetKey(asset.url)) || `api:${id}` };
+    writeApiCache(c);
+  }
+  return { url: asset.url, key: c.keys[id] };
+}
+
 /**
  * ერთი შემოწმების ციკლი. აბრუნებს { state, remote, changed }.
+ * რიგი: version.json-ის videoUrl → GitHub API (ბოლო Release-ის video.mp4 ან სხვა .mp4)
+ *       → (API მიუწვდომელია და ვიდეო არ გვაქვს) releases/latest/download/video.mp4 → v1 ვიდეო
  */
 async function checkOnce() {
   const local = readState();
-  const remote = await fetchRemoteConfig();
+  const remote = await fetchRemoteConfig().catch(() => normalize({})); // version.json არასავალდებულოა
 
-  // რიგი: version.json-ის videoUrl → ბოლო Release-ის video.mp4 → თავდაპირველი ვიდეო
-  const candidates = [remote.videoUrl, cfg.LATEST_VIDEO_URL, cfg.DEFAULT_VIDEO_URL].filter(Boolean);
-  let videoUrl = null, key = null;
-  for (const u of candidates) {
-    key = await resolveAssetKey(u);
-    if (key) { videoUrl = u; break; }
+  let found = null;
+  if (remote.videoUrl) {
+    const key = await resolveAssetKey(remote.videoUrl);
+    if (key) found = { url: remote.videoUrl, key };
   }
-  if (!key) throw new Error('video not found on GitHub');
+  if (!found) {
+    try {
+      found = await latestFromApi();
+    } catch (e) {
+      // API ლიმიტი/შეცდომა: თუ ვიდეო უკვე გვაქვს — ამ ციკლს გამოვტოვებთ
+      if (local) return { state: local, remote, changed: false };
+      console.error('[update] API:', e.message);
+    }
+  }
+  if (!found) {
+    for (const u of [cfg.LATEST_VIDEO_URL, cfg.DEFAULT_VIDEO_URL]) {
+      const key = await resolveAssetKey(u);
+      if (key) { found = { url: u, key }; break; }
+    }
+  }
+  if (!found) throw new Error('video not found on GitHub');
 
-  if (local && local.version === key) {
+  if (local && local.version === found.key) {
     return { state: local, remote, changed: false };
   }
-  const file = await downloadVideo(videoUrl, key);
-  const state = { version: key, videoUrl, file, updatedAt: new Date().toISOString() };
+  const file = await downloadVideo(found.url, found.key);
+  const state = { version: found.key, videoUrl: found.url, file, updatedAt: new Date().toISOString() };
   writeState(state);
   cleanup(file);
   return { state, remote, changed: true };

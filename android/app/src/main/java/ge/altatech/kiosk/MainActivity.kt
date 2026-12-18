@@ -1,20 +1,24 @@
 package ge.altatech.kiosk
 
 import android.annotation.SuppressLint
-import android.app.ActivityManager
-import android.app.admin.DevicePolicyManager
-import android.content.ComponentName
-import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.provider.Settings
+import android.text.InputType
 import android.util.Log
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.Button
+import android.widget.EditText
 import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -30,31 +34,47 @@ import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.File
 
+/**
+ * Interactive Screensaver Mode:
+ *  - სრულეკრანიანი რეკლამა (Immersive Sticky), loop, muted;
+ *  - ეკრანზე შეხება → რეკლამა იმალება და კლიენტი ტელეფონს იყენებს;
+ *  - KioskAccessibilityService 30 წამის უმოქმედობის შემდეგ რეკლამას აბრუნებს;
+ *  - ზედა-მარცხენა კუთხეში 5 სწრაფი შეხება → PIN (1234) → კიოსკი ითიშება.
+ */
 @SuppressLint("UnsafeOptInUsageError")
 class MainActivity : AppCompatActivity() {
 
+    companion object {
+        @Volatile var visible = false
+            private set
+    }
+
     private lateinit var playerView: PlayerView
     private lateinit var status: TextView
+    private lateinit var setup: View
     private var player: ExoPlayer? = null
     private lateinit var updater: Updater
     private var currentFile: String? = null
     private var updateJob: Job? = null
     private var intervalMs = Updater.DEFAULT_INTERVAL_MIN * 60_000
-    private var exiting = false
+    private var pinDialog: AlertDialog? = null
 
-    // საიდუმლო გასასვლელი: ზედა-მარცხენა კუთხეში 7 სწრაფი შეხება 4 წამში
     private val secretTaps = ArrayDeque<Long>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        @Suppress("DEPRECATION")
         window.addFlags(
             WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
-            WindowManager.LayoutParams.FLAG_FULLSCREEN or
-            WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
-            WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
-            WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
+                WindowManager.LayoutParams.FLAG_FULLSCREEN or
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
         )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true); setTurnScreenOn(true)
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.attributes.layoutInDisplayCutoutMode =
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
@@ -62,13 +82,26 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         playerView = findViewById(R.id.playerView)
         status = findViewById(R.id.status)
+        setup = findViewById(R.id.setup)
+        findViewById<Button>(R.id.setupButton).setOnClickListener {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
         playerView.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM // შავი ჩარჩოების გარეშე
         playerView.useController = false
         playerView.keepScreenOn = true
 
         updater = Updater(this)
-        hideSystemUi()
-        enableLockTask()
+        handleLaunch(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleLaunch(intent)
+    }
+
+    /** აპის ხატულით ხელით გახსნა = კიოსკის ხელახლა ჩართვა (PIN-ით გათიშვის შემდეგ) */
+    private fun handleLaunch(i: Intent?) {
+        if (i?.action == Intent.ACTION_MAIN && i.hasCategory(Intent.CATEGORY_LAUNCHER)) Prefs.setEnabled(this, true)
     }
 
     override fun onStart() {
@@ -80,8 +113,18 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        visible = true
+        KioskAccessibilityService.instance?.stopTimer()
         hideSystemUi()
+        // სერვისი ჩართული არ არის → ვაჩვენებთ ჩართვის ინსტრუქციას
+        setup.visibility = if (KioskAccessibilityService.isEnabled(this)) View.GONE else View.VISIBLE
         player?.play()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        visible = false
+        KioskAccessibilityService.instance?.onUserActivity() // 30 წამის ათვლა იწყება
     }
 
     override fun onStop() {
@@ -108,7 +151,6 @@ class MainActivity : AppCompatActivity() {
                 }
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
                     if (isPlaying) status.visibility = View.GONE
-                    else if (!exiting) playerView.postDelayed({ player?.play() }, 500)
                 }
                 override fun onVolumeChanged(volume: Float) { if (volume != 0f) player?.volume = 0f }
             })
@@ -120,7 +162,7 @@ class MainActivity : AppCompatActivity() {
         if (path == currentFile) return
         currentFile = path
         player?.apply {
-            setMediaItem(MediaItem.fromUri(Uri.fromFile(java.io.File(path))))
+            setMediaItem(MediaItem.fromUri(Uri.fromFile(File(path))))
             prepare()
             play()
         }
@@ -144,7 +186,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // ---------- ბლოკირება ----------
+    // ---------- Immersive Sticky ----------
     private fun hideSystemUi() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -156,93 +198,76 @@ class MainActivity : AppCompatActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) hideSystemUi()
-        else if (!exiting) {
-            // შტორის ჩამოწევის მცდელობა → დავხუროთ სისტემური დიალოგები (ძველ Android-ებზე)
-            @Suppress("DEPRECATION")
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) sendBroadcast(android.content.Intent(android.content.Intent.ACTION_CLOSE_SYSTEM_DIALOGS))
-        }
     }
 
-    private fun enableLockTask() {
-        val dpm = getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
-        val admin = ComponentName(this, KioskAdminReceiver::class.java)
-        try {
-            if (dpm.isDeviceOwnerApp(packageName)) {
-                // Device Owner: სრული ბლოკი, დადასტურების ფანჯრის გარეშე
-                dpm.setLockTaskPackages(admin, arrayOf(packageName))
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    dpm.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_NONE)
-                }
-                dpm.setKeyguardDisabled(admin, true)
-                dpm.setStatusBarDisabled(admin, true)
-            }
-            val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-            val locked = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M)
-                am.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
-            else @Suppress("DEPRECATION") am.isInLockTaskMode
-            // Device Owner-ის გარეშე Android აჩვენებს "ეკრანის დამაგრების" (Screen pinning) დადასტურებას
-            if (!locked) startLockTask()
-        } catch (e: Exception) {
-            Log.w("AltaKiosk", "lock task: ${e.message}")
-        }
-    }
-
-    // ყველა შეხება იბლოკება; მხოლოდ საიდუმლო კუთხის შეხებებს ვითვლით
+    // ---------- შეხება ----------
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        // ჩართვის ინსტრუქცია ჩანს → ღილაკი ჩვეულებრივ უნდა მუშაობდეს
+        if (setup.visibility == View.VISIBLE) return super.dispatchTouchEvent(ev)
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
-            val corner = 120 * resources.displayMetrics.density
+            val corner = 90 * resources.displayMetrics.density
             if (ev.x < corner && ev.y < corner) {
+                // საიდუმლო კუთხე: 5 სწრაფი შეხება 3 წამში
                 val now = SystemClock.elapsedRealtime()
                 secretTaps.addLast(now)
-                while (secretTaps.isNotEmpty() && now - secretTaps.first() > 4000) secretTaps.removeFirst()
-                if (secretTaps.size >= 7) { secretTaps.clear(); secretExit() }
-            } else secretTaps.clear()
+                while (secretTaps.isNotEmpty() && now - secretTaps.first() > 3000) secretTaps.removeFirst()
+                if (secretTaps.size >= 5) { secretTaps.clear(); showPinDialog() }
+            } else {
+                secretTaps.clear()
+                hideAd()
+            }
         }
         return true
     }
 
-    override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean = true // მაუსი/სქროლი
+    override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean = true
 
-    // ფიზიკური კლავიატურა: Ctrl+Shift+Alt+Q — გასვლა; დანარჩენი (Back, Volume, Menu...) — იბლოკება
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_Q &&
             event.isCtrlPressed && event.isShiftPressed && event.isAltPressed) {
-            secretExit(); return true
+            showPinDialog(); return true
         }
-        return true
+        // Back / Home-ის მსგავსი ღილაკები — რეკლამის დამალვა (კლიენტს ტელეფონი სჭირდება)
+        if (event.action == KeyEvent.ACTION_UP && event.keyCode == KeyEvent.KEYCODE_BACK) { hideAd(); return true }
+        return super.dispatchKeyEvent(event)
     }
 
-    @Deprecated("Deprecated in Java")
-    @SuppressLint("MissingSuperCall")
-    override fun onBackPressed() { /* იბლოკება */ }
-
-    override fun onUserLeaveHint() {
-        super.onUserLeaveHint()
-        if (!exiting) bringBack()
+    /** რეკლამის ჩაკეცვა: ტელეფონი კლიენტს რჩება, 30 წამის უმოქმედობის შემდეგ რეკლამა ბრუნდება. */
+    private fun hideAd() {
+        if (!KioskAccessibilityService.isEnabled(this)) return
+        moveTaskToBack(true)
     }
 
-    override fun onPause() {
-        super.onPause()
-        if (!exiting && !isFinishing) bringBack()
+    // ---------- PIN ----------
+    private fun showPinDialog() {
+        if (pinDialog?.isShowing == true) return
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            gravity = Gravity.CENTER
+            hint = "PIN"
+        }
+        pinDialog = AlertDialog.Builder(this)
+            .setTitle("კიოსკის გათიშვა")
+            .setMessage("შეიყვანეთ PIN-კოდი")
+            .setView(input)
+            .setPositiveButton("გათიშვა") { _, _ ->
+                if (input.text.toString() == Prefs.EXIT_PIN) disableKiosk()
+                else Toast.makeText(this, "არასწორი PIN", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("გაუქმება", null)
+            .create()
+        pinDialog?.show()
+        input.requestFocus()
     }
 
-    private fun bringBack() {
-        val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        try { am.moveTaskToFront(taskId, ActivityManager.MOVE_TASK_NO_USER_ACTION) } catch (_: Exception) {}
-    }
-
-    private fun secretExit() {
-        exiting = true
+    private fun disableKiosk() {
+        Prefs.setEnabled(this, false)
+        KioskAccessibilityService.instance?.let { svc ->
+            svc.stopTimer()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) svc.disableSelf() // ფონური სერვისის გამორთვა
+        }
         updateJob?.cancel()
-        try { stopLockTask() } catch (_: Exception) {}
-        val dpm = getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
-        if (dpm.isDeviceOwnerApp(packageName)) {
-            val admin = ComponentName(this, KioskAdminReceiver::class.java)
-            try { dpm.setStatusBarDisabled(admin, false); dpm.setKeyguardDisabled(admin, false) } catch (_: Exception) {}
-        }
-        player?.release(); player = null
-        // სისტემის პარამეტრების გახსნა, რომ ადმინისტრატორმა შეძლოს სხვა Home აპის არჩევა
-        try { startActivity(android.content.Intent(android.provider.Settings.ACTION_HOME_SETTINGS)) } catch (_: Exception) {}
+        Toast.makeText(this, "კიოსკი გაითიშა. ჩასართავად გახსენით AltaKiosk.", Toast.LENGTH_LONG).show()
         finishAndRemoveTask()
     }
 }

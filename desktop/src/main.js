@@ -16,6 +16,8 @@ let mainWindow = null;
 let allowQuit = false;           // true მხოლოდ საიდუმლო კომბინაციის შემდეგ
 let currentVideoUrl = null;
 let exitCombo = combo.parse(cfg.DEFAULT_EXIT_COMBO);
+const updateCombo = combo.parse(cfg.UPDATE_COMBO);   // Ctrl+Shift+Alt+U — ქლაუდის ხელით შემოწმება
+let checking = false;
 let winHook = null;
 let checkTimer = null;
 let checkIntervalMs = cfg.CHECK_INTERVAL_MINUTES * 60_000;
@@ -85,6 +87,11 @@ function createWindow() {
       secretExit();
       return;
     }
+    if (input.type === 'keyDown' && combo.matchesInput(updateCombo, input)) {
+      event.preventDefault();
+      manualCheck();
+      return;
+    }
     if (!DEV) event.preventDefault();
   });
 
@@ -147,9 +154,12 @@ function registerShortcuts() {
   globalShortcut.unregisterAll();
   // საიდუმლო კომბინაცია მუშაობს მაშინაც, თუ ფანჯარას ფოკუსი წაერთვა
   try { globalShortcut.register(exitCombo.accelerator, secretExit); } catch (_) {}
+  if (updateCombo.accelerator !== exitCombo.accelerator) {
+    try { globalShortcut.register(updateCombo.accelerator, manualCheck); } catch (_) {}
+  }
   if (DEV) return;
   for (const acc of SWALLOW) {
-    if (acc === exitCombo.accelerator) continue;
+    if (acc === exitCombo.accelerator || acc === updateCombo.accelerator) continue;
     try { globalShortcut.register(acc, () => bringToFront()); } catch (_) { /* ზოგიერთს OS არ გვაძლევს */ }
   }
 }
@@ -166,12 +176,17 @@ function startWinHook() {
     '-ComboCtrl', exitCombo.ctrl ? '1' : '0',
     '-ComboShift', exitCombo.shift ? '1' : '0',
     '-ComboAlt', exitCombo.alt ? '1' : '0',
-    '-ComboVk', String(exitCombo.vk)
+    '-ComboVk', String(exitCombo.vk),
+    '-UpdCtrl', updateCombo.ctrl ? '1' : '0',
+    '-UpdShift', updateCombo.shift ? '1' : '0',
+    '-UpdAlt', updateCombo.alt ? '1' : '0',
+    '-UpdVk', String(updateCombo.vk)
   ];
   winHook = spawn('powershell.exe', args, { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
   winHook.stdout.on('data', (buf) => {
     const s = buf.toString();
     if (s.includes('EXIT')) secretExit();
+    else if (s.includes('CHECK')) manualCheck();
   });
   winHook.stderr.on('data', (b) => console.error('[hook]', b.toString()));
   winHook.on('exit', () => {
@@ -264,10 +279,25 @@ function scheduleCheck(ms) {
   checkTimer = setTimeout(runCheck, ms);
 }
 
-async function runCheck() {
+function notify(text) {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('status', text);
+}
+
+// Ctrl+Shift+Alt+U — დაუყოვნებლივ შემოწმება
+function manualCheck() {
+  if (allowQuit) return;
+  notify('ქლაუდის შემოწმება…');
+  clearTimeout(checkTimer);
+  runCheck(true);
+}
+
+async function runCheck(manual = false) {
+  if (checking) return;
+  checking = true;
   try {
     const { state, remote, changed } = await updater.checkOnce();
     if (changed || !currentVideoUrl) showVideo(state.file);
+    if (manual) notify(changed ? 'ახალი ვიდეო ჩაიტვირთა ✓' : 'ვიდეო უკვე ბოლო ვერსიაა ✓');
 
     if (remote.exitCombo) {
       const parsed = combo.parse(remote.exitCombo);
@@ -281,8 +311,11 @@ async function runCheck() {
     scheduleCheck(checkIntervalMs);
   } catch (e) {
     console.error('[update]', e.message);
+    if (manual) notify('ქლაუდთან კავშირი ვერ დამყარდა');
     // ვიდეო ჯერ არ გვაქვს → ხშირად ვცდით; თუ გვაქვს → ჩვეულებრივ ინტერვალში
     scheduleCheck(currentVideoUrl ? checkIntervalMs : 30_000);
+  } finally {
+    checking = false;
   }
 }
 

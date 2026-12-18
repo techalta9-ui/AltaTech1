@@ -10,7 +10,11 @@ param(
   [int]$ComboCtrl = 1,
   [int]$ComboShift = 1,
   [int]$ComboAlt = 1,
-  [int]$ComboVk = 0x51   # Q
+  [int]$ComboVk = 0x51,  # Q
+  [int]$UpdCtrl = 1,
+  [int]$UpdShift = 1,
+  [int]$UpdAlt = 1,
+  [int]$UpdVk = 0x55     # U — ქლაუდის ხელით შემოწმება
 )
 
 $ErrorActionPreference = 'Stop'
@@ -45,11 +49,14 @@ public static class AltaKioskHook {
     static bool ctrl, shift, alt;
     static bool needCtrl, needShift, needAlt;
     static uint comboVk;
+    static bool updCtrl, updShift, updAlt;
+    static uint updVk;
     static int exiting = 0;
     static System.Windows.Forms.Timer reHide;
 
-    public static void Run(int parentPid, bool c, bool s, bool a, int vk) {
+    public static void Run(int parentPid, bool c, bool s, bool a, int vk, bool uc, bool us, bool ua, int uvk) {
         needCtrl = c; needShift = s; needAlt = a; comboVk = (uint)vk;
+        updCtrl = uc; updShift = us; updAlt = ua; updVk = (uint)uvk;
 
         SetTaskbar(false);
         using (Process cur = Process.GetCurrentProcess())
@@ -130,6 +137,11 @@ public static class AltaKioskHook {
             new Thread(() => { Thread.Sleep(200); Shutdown(); }) { IsBackground = true }.Start();
             return (IntPtr)1;
         }
+        else if (down && vk == updVk && ctrl == updCtrl && shift == updShift && alt == updAlt) {
+            Console.Out.WriteLine("CHECK");
+            Console.Out.Flush();
+            return (IntPtr)1;
+        }
 
         // ყველაფერი დანარჩენი — იბლოკება (Win, Alt+Tab, Alt+Esc, Ctrl+Esc, Alt+F4, Ctrl+Shift+Esc, F11, Esc, Space...)
         return (IntPtr)1;
@@ -138,4 +150,4 @@ public static class AltaKioskHook {
 "@
 
 Add-Type -TypeDefinition $code -ReferencedAssemblies System.Windows.Forms
-[AltaKioskHook]::Run($ParentPid, [bool]$ComboCtrl, [bool]$ComboShift, [bool]$ComboAlt, $ComboVk)
+[AltaKioskHook]::Run($ParentPid, [bool]$ComboCtrl, [bool]$ComboShift, [bool]$ComboAlt, $ComboVk, [bool]$UpdCtrl, [bool]$UpdShift, [bool]$UpdAlt, $UpdVk)

@@ -36,4 +36,13 @@ for (const ev of ['contextmenu', 'wheel', 'mousedown', 'mouseup', 'click', 'dblc
   window.addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); }, { capture: true, passive: false });
 }
 
+const toast = document.getElementById('toast');
+let toastTimer;
+window.kiosk.onStatus((text) => {
+  toast.textContent = text;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 4000);
+});
+
 window.kiosk.ready();

@@ -15,14 +15,14 @@ android/                  ← Android Studio პროექტი
 ```
 
 ## ვიდეოს შეცვლა — უბრალოდ ატვირთეთ
-1. GitHub → **Releases → Draft a new release** (ან არსებული Release → Edit).
-2. ატვირთეთ ვიდეო სახელით **`video.mp4`** → **Publish** (Release უნდა იყოს მონიშნული როგორც **Latest**).
-3. სულ ესაა. ყველა მოწყობილობა ≤10 წუთში თავად შეამჩნევს და გადაერთვება.
+1. GitHub → **Releases** → ბოლო (Latest) Release → **Edit**, ან **Draft a new release**.
+2. ატვირთეთ ვიდეო (`.mp4`) → **Update / Publish release**.
+3. სულ ესაა — ყველა მოწყობილობა ≤10 წუთში თავად შეამჩნევს, ფონურად ჩამოტვირთავს და უწყვეტად გადაერთვება.
 
-* იმავე Release-ში ძველი `video.mp4`-ის წაშლა და ახლის ატვირთვაც მუშაობს — GitHub ყოველ ატვირთვას უნიკალურ მისამართს აძლევს და აპი ამას ამოწმებს.
-* ჩამოტვირთვისას ძველი ვიდეო გრძელდება; ახალი სრულად ჩამოიტვირთება და მერე უწყვეტად ჩაენაცვლება.
+* აპი კითხულობს GitHub API-ს (`releases/latest`): ჯერ ეძებს `video.mp4`-ს (დიდი/პატარა ასოები არ აქვს მნიშვნელობა), თუ არ არის — **ყველაზე ბოლოს ატვირთულ `.mp4`-ს**.
+* ძველი ფაილის წაშლა და ახლის იმავე სახელით ატვირთვაც მუშაობს.
 * ინტერნეტის გარეშე ბოლო ვიდეო ეშვება ლოკალური ქეშიდან.
-* თუ `video.mp4` ჯერ არ არის ატვირთული, ეშვება `Alta.iPhone.Giveaway.mp4` (v1).
+* Windows/Linux-ზე **Ctrl+Shift+Alt+U** — შემოწმება ეგრევე, 10 წუთის ლოდინის გარეშე.
 
 ### version.json (არასავალდებულო)
 ```json
@@ -36,9 +36,9 @@ android/                  ← Android Studio პროექტი
 * `videoUrl` — თუ ჩაწერთ, აპი ამ კონკრეტულ ბმულს უჩვენებს `video.mp4`-ის ნაცვლად (ფაილის ჩანაცვლებასაც მაინც შეამჩნევს).
 
 ## საიდუმლო გასასვლელი
-* **Windows / Linux:** `Ctrl + Shift + Alt + Q` (ან `exitCombo`-ში მითითებული).
-* **Android:** ეკრანის **ზედა-მარცხენა კუთხეში 7 სწრაფი შეხება** (4 წამში) ან ფიზიკურ კლავიატურაზე `Ctrl+Shift+Alt+Q`.
-  გასვლისას იხსნება „Home აპის“ არჩევის პარამეტრები.
+* **Windows / Linux:** `Ctrl + Shift + Alt + Q` (ან `version.json`-ის `exitCombo`). `Ctrl + Shift + Alt + U` — ქლაუდის ხელით შემოწმება.
+* **Android:** ეკრანის **ზედა-მარცხენა კუთხეში 5 სწრაფი შეხება** (3 წამში) → PIN **1234** → კიოსკი და ფონური სერვისი ითიშება.
+  ხელახლა ჩასართავად უბრალოდ გახსენით AltaKiosk აპის ხატულიდან.
 
 ## ინსტალატორების აწყობა (უმარტივესი გზა — GitHub Actions)
 1. ატვირთეთ ეს საქაღალდე GitHub რეპოში (მაგ. `AltaTech1`).
@@ -73,12 +73,15 @@ sudo apt install ./AltaKiosk-1.0.0-amd64.deb     # ან: chmod +x *.AppImage &
 * სურვილისამებრ, Super ღილაკის სრულად გასათიშად GNOME-ზე:
   `gsettings set org.gnome.mutter overlay-key ''`
 
-### Android
+### Android (Interactive Screensaver)
+**როგორ მუშაობს:** რეკლამა სრულ ეკრანზე ტრიალებს. კლიენტი ეკრანს შეეხება → რეკლამა იკეცება და ტელეფონი ჩვეულებრივ გამოიყენება.
+30 წამი შეხების გარეშე → რეკლამა თავისით ბრუნდება. ზარის დროს არ ბრუნდება. ტელეფონის გადატვირთვის შემდეგ თავისით ირთვება.
+
+**დაყენება:**
 1. დააყენეთ `AltaKiosk.apk` (Settings → „უცნობი წყაროები“ ნებართვა).
-2. გახსნისას იკითხავს **„Screen pinning / ეკრანის დამაგრება“** — დაადასტურეთ.
-3. რეკომენდებულია: Home ღილაკზე დაჭერისას აირჩიეთ **AltaKiosk → „ყოველთვის“** (ნაგულისხმევი მთავარი ეკრანი) — მაშინ ჩართვისასაც ეგრევე გაეშვება.
-4. **სრული ბლოკი (დადასტურების გარეშე, Device Owner):** ქარხნული პარამეტრების შემდეგ, Google ანგარიშის დამატებამდე:
-   ```
-   adb shell dpm set-device-owner ge.altatech.kiosk/.KioskAdminReceiver
-   ```
-   ამ რეჟიმში გათიშულია შტორა, Home/Recents, ჩაკეტვის ეკრანი.
+2. გახსენით AltaKiosk → დააჭირეთ **„პარამეტრების გახსნა“**.
+3. **Accessibility (მარტივი წვდომა) → Installed apps / Downloaded services → AltaKiosk → ჩართვა → Allow.**
+   (Android 13+-ზე თუ ჩართვა ნაცრისფერია: Settings → Apps → AltaKiosk → ⋮ (ზედა მარჯვენა) → **Allow restricted settings**, შემდეგ ისევ ჩართეთ.)
+4. დაბრუნდით AltaKiosk-ში — რეკლამა ეშვება.
+5. **Xiaomi / Redmi / POCO:** Settings → Apps → AltaKiosk → Other permissions → **„Display pop-up windows while running in the background“** და **Autostart** — ჩართეთ.
+   **Samsung:** Settings → Battery → Background usage limits — AltaKiosk არ უნდა იყოს „Sleeping apps“-ში.

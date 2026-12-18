@@ -25,4 +25,31 @@
         android:text="იტვირთება…"
         android:textColor="#555555"
         android:textSize="14sp" />
+
+    <!-- ჩანს მხოლოდ მაშინ, თუ AltaKiosk-ის Accessibility სერვისი ჯერ არ არის ჩართული -->
+    <LinearLayout
+        android:id="@+id/setup"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#E6000000"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="32dp"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="@string/setup_text"
+            android:textColor="#FFFFFF"
+            android:textSize="18sp" />
+
+        <Button
+            android:id="@+id/setupButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="@string/setup_button" />
+    </LinearLayout>
 </FrameLayout>
