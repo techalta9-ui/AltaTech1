@@ -1,3 +1,5 @@
+import java.util.Properties
+import java.io.File
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -8,13 +10,13 @@ plugins {
 // CI: გარემოს ცვლადები ANDROID_KEYSTORE_FILE + ANDROID_KEYSTORE_PASSWORD (GitHub Secrets-იდან).
 // ლოკალურად: android/keystore.properties (storeFile=..., storePassword=...).
 // ერთი და იგივე გასაღები აუცილებელია, რომ ძველ ვერსიაზე ახალი დაყენდეს (განახლება).
-fun keystoreConfig(): Pair<java.io.File, String>? {
+fun keystoreConfig(): Pair<File, String>? {
     val envFile = System.getenv("ANDROID_KEYSTORE_FILE")
     val envPass = System.getenv("ANDROID_KEYSTORE_PASSWORD")
     if (!envFile.isNullOrBlank() && !envPass.isNullOrBlank() && file(envFile).exists()) return file(envFile) to envPass
     val props = rootProject.file("keystore.properties")
     if (props.exists()) {
-        val p = java.util.Properties().apply { props.inputStream().use { load(it) } }
+        val p = Properties().apply { props.inputStream().use { load(it) } }
         val f = p.getProperty("storeFile")?.let { file(it) }
         val pw = p.getProperty("storePassword")
         if (f != null && f.exists() && pw != null) return f to pw
