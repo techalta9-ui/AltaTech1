@@ -20,12 +20,14 @@ window.kiosk.onVideo((url) => {
   play();
 });
 
-video.addEventListener('playing', () => { status.style.display = 'none'; });
+video.addEventListener('playing', () => { status.style.display = 'none'; window.kiosk.playing(true); });
+video.addEventListener('waiting', () => window.kiosk.playing(false));
 video.addEventListener('pause', () => setTimeout(play, 200));       // არასდროს გაჩერდეს
 video.addEventListener('volumechange', () => { if (!video.muted) video.muted = true; });
 video.addEventListener('ended', () => { video.currentTime = 0; play(); }); // loop-ის სარეზერვო
 video.addEventListener('error', () => {
   status.style.display = 'block';
+  window.kiosk.playing(false);
   window.kiosk.videoError();
   setTimeout(() => { if (video.dataset.src) { video.src = video.dataset.src; play(); } }, 3000);
 });

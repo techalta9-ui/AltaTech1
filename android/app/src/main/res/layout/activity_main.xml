@@ -26,6 +26,57 @@
         android:textColor="#555555"
         android:textSize="14sp" />
 
+    <!-- ღამის რეჟიმი (22:00–10:00): შავი ეკრანი, ეკრანი იძინებს -->
+    <FrameLayout
+        android:id="@+id/nightView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#000000"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginBottom="24dp"
+            android:text="ღამის რეჟიმი · რეკლამა ჩაირთვება 10:00-ზე"
+            android:textColor="#33FFFFFF"
+            android:textSize="12sp" />
+    </FrameLayout>
+
+    <!-- აპის განახლება: პატარა, შეუმჩნეველი ზოლი ქვედა მხარეს (ვიდეო არ ჩერდება) -->
+    <LinearLayout
+        android:id="@+id/updateBar"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="12dp"
+        android:background="#99000000"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingEnd="6dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/updateText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="ხელმისაწვდომია განახლება"
+            android:textColor="#CCFFFFFF"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/updateButton"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:minWidth="0dp"
+            android:text="განახლება"
+            android:textColor="#38BDF8"
+            android:textSize="13sp" />
+    </LinearLayout>
+
     <!-- ჩანს მხოლოდ მაშინ, თუ AltaKiosk-ის Accessibility სერვისი ჯერ არ არის ჩართული -->
     <LinearLayout
         android:id="@+id/setup"

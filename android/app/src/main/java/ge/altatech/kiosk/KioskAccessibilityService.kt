@@ -42,10 +42,20 @@ class KioskAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private var touchWatcher: View? = null
 
+    // სტატუსი Firebase-ში — 90 წამში ერთხელ, ფონურად (რეკლამა ჩაკეცილი იყოს თუ არა)
+    private val heartbeat = object : Runnable {
+        override fun run() {
+            Heartbeat.send(this@KioskAccessibilityService)
+            handler.postDelayed(this, Heartbeat.INTERVAL_MS)
+        }
+    }
+
     private val returnToAd = Runnable {
         if (!Prefs.enabled(this)) return@Runnable
         if (MainActivity.visible) return@Runnable
+        if (Schedule.isNight(this)) return@Runnable          // 22:00–10:00 — რეკლამა არ ბრუნდება (10:00-ზე მაღვიძარა)
         if (inCall()) { restartTimer(); return@Runnable }   // ზარის დროს არ ვაწყვეტინებთ
+        if (android.os.SystemClock.elapsedRealtime() < MainActivity.pauseReturnUntil) { restartTimer(); return@Runnable }
         launchAd()
     }
 
@@ -53,8 +63,12 @@ class KioskAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         instance = this
         addTouchWatcher()
-        // სერვისი ტელეფონის ჩართვისასაც უკავშირდება — რეკლამას ეგრევე ვუშვებთ
-        if (Prefs.enabled(this) && !MainActivity.visible) handler.postDelayed({ launchAd() }, 3_000)
+        handler.post(heartbeat)
+        Thread { Schedule.syncTime(this); Schedule.scheduleAlarms(this) }.start()
+        // სერვისი ტელეფონის ჩართვისასაც უკავშირდება — რეკლამას ეგრევე ვუშვებთ (ღამით — არა)
+        handler.postDelayed({
+            if (Prefs.enabled(this) && !MainActivity.visible && !Schedule.isNight(this)) launchAd()
+        }, 3_000)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {

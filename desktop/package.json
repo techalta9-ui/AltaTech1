@@ -36,7 +36,14 @@
       "src/watchdog.js"
     ],
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "artifactName": "AltaKiosk-Setup-${version}.${ext}"
     },
     "nsis": {
@@ -47,13 +54,33 @@
       "createStartMenuShortcut": true
     },
     "linux": {
-      "target": ["deb", "AppImage"],
+      "target": [
+        "deb",
+        "AppImage"
+      ],
       "category": "Video",
-      "maintainer": "AltaTech <techalta9@users.noreply.github.com>",
-      "artifactName": "AltaKiosk-${version}-${arch}.${ext}"
+      "maintainer": "AltaTech <techalta9@users.noreply.github.com>"
     },
     "deb": {
-      "depends": ["libnotify4", "libxtst6", "libnss3"]
+      "depends": [
+        "libnotify4",
+        "libxtst6",
+        "libnss3"
+      ],
+      "artifactName": "AltaKiosk-${version}-${arch}.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest",
+        "channel": "latest"
+      }
+    ],
+    "appImage": {
+      "artifactName": "AltaKiosk-${arch}.AppImage"
     }
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9"
   }
 }

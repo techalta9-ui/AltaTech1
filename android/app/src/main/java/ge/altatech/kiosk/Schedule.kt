@@ -1,0 +1,112 @@
+package ge.altatech.kiosk
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.SystemClock
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Locale
+
+/**
+ * სამუშაო გრაფიკი საქართველოს დროით (Asia/Tbilisi = UTC+4, საზაფხულო დროის გარეშე).
+ * დრო მოწყობილობის საათიდან არ აიღება: სერვერის HTTP `Date` ჰედერით ვასწორებთ.
+ *   22:00 — ვიდეო ჩერდება, ეკრანი ბნელდება და იძინებს
+ *   10:00 — ეკრანი იღვიძებს და რეკლამა ეშვება
+ */
+object Schedule {
+    const val SLEEP_HOUR = 22
+    const val WAKE_HOUR = 10
+    private const val TBILISI_OFFSET_MS = 4 * 3_600_000L
+    private const val DAY_MS = 24 * 3_600_000L
+
+    // ---------- სერვერის დრო ----------
+    // ანკერი elapsedRealtime-ზე: მოწყობილობის საათის ცვლილება/არეულობა გავლენას არ ახდენს
+    @Volatile private var anchorServerMs = 0L
+    @Volatile private var anchorElapsed = 0L
+
+    /** სერვერის დროის განახლება (ფონურ ნაკადზე). */
+    fun syncTime(context: Context) {
+        try {
+            val c = (URL("https://github.com/").openConnection() as HttpURLConnection).apply {
+                requestMethod = "HEAD"; instanceFollowRedirects = false
+                connectTimeout = 10_000; readTimeout = 10_000; useCaches = false
+            }
+            val t0 = SystemClock.elapsedRealtime()
+            c.responseCode
+            val t1 = SystemClock.elapsedRealtime()
+            val date = c.getHeaderField("Date"); c.disconnect()
+            val fmt = SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz", Locale.US)
+            val server = fmt.parse(date ?: return)?.time ?: return
+            anchorServerMs = server + (t1 - t0) / 2
+            anchorElapsed = t1
+            // რესტარტის შემთხვევისთვის — სხვაობა მოწყობილობის საათთან
+            context.getSharedPreferences("kiosk", Context.MODE_PRIVATE).edit()
+                .putLong("clockOffset", anchorServerMs - System.currentTimeMillis()).apply()
+        } catch (_: Exception) { /* ინტერნეტი არ არის — ბოლო ცნობილი სხვაობა */ }
+    }
+
+    /** ზუსტი UTC დრო (ms). */
+    fun nowUtc(context: Context): Long {
+        if (anchorElapsed > 0) return anchorServerMs + (SystemClock.elapsedRealtime() - anchorElapsed)
+        val off = context.getSharedPreferences("kiosk", Context.MODE_PRIVATE).getLong("clockOffset", 0L)
+        return System.currentTimeMillis() + off
+    }
+
+    /** ms შუაღამიდან, თბილისის დროით. */
+    private fun tbilisiMsOfDay(context: Context): Long {
+        val t = (nowUtc(context) + TBILISI_OFFSET_MS) % DAY_MS
+        return if (t < 0) t + DAY_MS else t
+    }
+
+    fun isNight(context: Context): Boolean {
+        val h = tbilisiMsOfDay(context) / 3_600_000L
+        return h >= SLEEP_HOUR || h < WAKE_HOUR
+    }
+
+    /** რამდენი ms დარჩა თბილისის დროით მომდევნო hour:00-მდე. */
+    fun msUntil(context: Context, hour: Int): Long {
+        val target = hour * 3_600_000L
+        var d = target - tbilisiMsOfDay(context)
+        if (d <= 1_000) d += DAY_MS
+        return d
+    }
+
+    // ---------- AlarmManager ----------
+    const val ACTION_SLEEP = "ge.altatech.kiosk.SLEEP"
+    const val ACTION_WAKE = "ge.altatech.kiosk.WAKE"
+
+    private fun pi(context: Context, action: String, code: Int): PendingIntent =
+        PendingIntent.getBroadcast(
+            context, code,
+            Intent(context, ScheduleReceiver::class.java).setAction(action),
+            PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
+        )
+
+    /** ორივე მაღვიძარას დაყენება. ELAPSED_REALTIME — მოწყობილობის (შესაძლოა არეული) საათისგან დამოუკიდებლად. */
+    fun scheduleAlarms(context: Context) {
+        val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        set(am, msUntil(context, SLEEP_HOUR), pi(context, ACTION_SLEEP, 2201))
+        set(am, msUntil(context, WAKE_HOUR), pi(context, ACTION_WAKE, 1001))
+    }
+
+    private fun set(am: AlarmManager, delayMs: Long, p: PendingIntent) {
+        val at = SystemClock.elapsedRealtime() + delayMs
+        try {
+            val exactOk = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
+            when {
+                exactOk && Build.VERSION.SDK_INT >= 23 ->
+                    am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, p)
+                exactOk -> am.setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, p)
+                Build.VERSION.SDK_INT >= 23 ->
+                    am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, p)
+                else -> am.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, p)
+            }
+        } catch (_: SecurityException) {
+            am.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, p)
+        }
+    }
+}

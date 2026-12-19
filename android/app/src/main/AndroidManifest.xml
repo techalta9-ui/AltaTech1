@@ -6,6 +6,11 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.REORDER_TASKS" />
+    <!-- აპის განახლების დასაყენებლად -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- 22:00 / 10:00 გრაფიკი -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 
     <application
         android:allowBackup="false"
@@ -39,6 +44,11 @@
             </intent-filter>
         </receiver>
 
+        <!-- სამუშაო გრაფიკი: 22:00 დაძინება / 10:00 გაღვიძება -->
+        <receiver
+            android:name=".ScheduleReceiver"
+            android:exported="false" />
+
         <!-- 30-წამიანი უმოქმედობის ტაიმერი -->
         <service
             android:name=".KioskAccessibilityService"
@@ -52,5 +62,16 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_service" />
         </service>
+
+        <!-- ჩამოტვირთული განახლების (APK) გადაცემა ინსტალატორისთვის -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 </manifest>

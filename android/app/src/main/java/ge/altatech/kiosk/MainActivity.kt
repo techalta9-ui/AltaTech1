@@ -49,7 +49,15 @@ class MainActivity : AppCompatActivity() {
     companion object {
         @Volatile var visible = false
             private set
+        /** განახლების ინსტალაციის / ნებართვის ეკრანი ღიაა — რეკლამა ამ დრომდე არ ბრუნდება */
+        @Volatile var pauseReturnUntil = 0L
+        /** წინა პლანზე მყოფი Activity (22:00-ის მაღვიძარასთვის) */
+        @Volatile var current: MainActivity? = null
+            private set
     }
+
+    private lateinit var nightView: View
+    private var night = false
 
     private lateinit var playerView: PlayerView
     private lateinit var status: TextView
@@ -61,10 +69,20 @@ class MainActivity : AppCompatActivity() {
     private var intervalMs = Updater.DEFAULT_INTERVAL_MIN * 60_000
     private var pinDialog: AlertDialog? = null
 
+    // აპის განახლება
+    private lateinit var updateBar: View
+    private lateinit var updateText: TextView
+    private var pendingUpdate: AppUpdate.Info? = null
+    private var downloading = false
+    private var touchToBar = false
+    private var heartbeatJob: Job? = null
+
     private val secretTaps = ArrayDeque<Long>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // ავტომატური ამოტრიალება 4-ვე მიმართულებით (180°-იც), სისტემის Auto-rotate-ისგან დამოუკიდებლად
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
         @Suppress("DEPRECATION")
         window.addFlags(
             WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
@@ -86,6 +104,10 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.setupButton).setOnClickListener {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
+        nightView = findViewById(R.id.nightView)
+        updateBar = findViewById(R.id.updateBar)
+        updateText = findViewById(R.id.updateText)
+        findViewById<Button>(R.id.updateButton).setOnClickListener { onUpdateClicked() }
         playerView.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM // შავი ჩარჩოების გარეშე
         playerView.useController = false
         playerView.keepScreenOn = true
@@ -109,22 +131,66 @@ class MainActivity : AppCompatActivity() {
         initPlayer()
         updater.readState()?.let { play(it.file.absolutePath) } // მომენტალური გაშვება ქეშიდან
         startUpdateLoop()
+        Schedule.scheduleAlarms(this)
     }
 
     override fun onResume() {
         super.onResume()
         visible = true
+        current = this
         KioskAccessibilityService.instance?.stopTimer()
         hideSystemUi()
         // სერვისი ჩართული არ არის → ვაჩვენებთ ჩართვის ინსტრუქციას
         setup.visibility = if (KioskAccessibilityService.isEnabled(this)) View.GONE else View.VISIBLE
         player?.play()
+        applySchedule()
+        Heartbeat.send(this)
+        startHeartbeatLoop()
     }
 
     override fun onPause() {
         super.onPause()
         visible = false
+        current = null
         KioskAccessibilityService.instance?.onUserActivity() // 30 წამის ათვლა იწყება
+        heartbeatJob?.cancel()
+        Heartbeat.send(this)
+    }
+
+    /** სერვისი ჩართული არ არის → სტატუსს Activity გზავნის (ჩართულისას — სერვისი). */
+    private fun startHeartbeatLoop() {
+        heartbeatJob?.cancel()
+        heartbeatJob = lifecycleScope.launch {
+            var ticks = 0
+            while (true) {
+                delay(30_000)
+                applySchedule()                         // 22:00 / 10:00 — სარეზერვო შემოწმება
+                if (++ticks % 3 == 0 && KioskAccessibilityService.instance == null) Heartbeat.send(this@MainActivity)
+            }
+        }
+    }
+
+    // ---------- სამუშაო გრაფიკი (თბილისის დროით) ----------
+    /** 22:00–10:00: ვიდეო ჩერდება, ეკრანი შავია და სიკაშკაშე 0 — სისტემა ეკრანს თავისით აძინებს. */
+    fun applySchedule() {
+        val n = Schedule.isNight(this) && Prefs.enabled(this)
+        if (n == night && n == (nightView.visibility == View.VISIBLE)) return
+        night = n
+        val lp = window.attributes
+        if (n) {
+            nightView.visibility = View.VISIBLE
+            player?.pause()
+            lp.screenBrightness = 0f
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            playerView.keepScreenOn = false
+        } else {
+            nightView.visibility = View.GONE
+            lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            playerView.keepScreenOn = true
+            player?.play()
+        }
+        window.attributes = lp
     }
 
     override fun onStop() {
@@ -172,13 +238,17 @@ class MainActivity : AppCompatActivity() {
         updateJob?.cancel()
         updateJob = lifecycleScope.launch {
             while (true) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Schedule.syncTime(this@MainActivity) }
+                applySchedule()
                 val wait = try {
                     val r = updater.checkOnce()
                     if (r.changed || currentFile == null) play(r.state.file.absolutePath)
                     r.remote.intervalMin?.let { intervalMs = it * 60_000 }
+                    checkAppUpdate()
                     intervalMs
                 } catch (e: Exception) {
                     Log.w("AltaKiosk", "update failed: ${e.message}")
+                    checkAppUpdate()
                     if (currentFile == null) 30_000L else intervalMs
                 }
                 delay(wait)
@@ -204,6 +274,13 @@ class MainActivity : AppCompatActivity() {
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         // ჩართვის ინსტრუქცია ჩანს → ღილაკი ჩვეულებრივ უნდა მუშაობდეს
         if (setup.visibility == View.VISIBLE) return super.dispatchTouchEvent(ev)
+        // განახლების ზოლზე შეხება — ღილაკი ჩვეულებრივ მუშაობს, რეკლამა არ იკეცება
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) touchToBar = updateBar.visibility == View.VISIBLE && isInside(updateBar, ev)
+        if (touchToBar) {
+            val r = super.dispatchTouchEvent(ev)
+            if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) touchToBar = false
+            return r
+        }
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
             val corner = 90 * resources.displayMetrics.density
             if (ev.x < corner && ev.y < corner) {
@@ -236,6 +313,47 @@ class MainActivity : AppCompatActivity() {
     private fun hideAd() {
         if (!KioskAccessibilityService.isEnabled(this)) return
         moveTaskToBack(true)
+    }
+
+    // ---------- აპის განახლება ----------
+    private fun isInside(v: View, ev: MotionEvent): Boolean {
+        val loc = IntArray(2); v.getLocationOnScreen(loc)
+        return ev.rawX >= loc[0] && ev.rawX <= loc[0] + v.width && ev.rawY >= loc[1] && ev.rawY <= loc[1] + v.height
+    }
+
+    private suspend fun checkAppUpdate() {
+        if (downloading) return
+        val info = AppUpdate.check() ?: return
+        pendingUpdate = info
+        updateText.text = "ხელმისაწვდომია განახლება (v${info.versionName})"
+        updateBar.visibility = View.VISIBLE
+    }
+
+    private fun onUpdateClicked() {
+        val info = pendingUpdate ?: return
+        if (downloading) return
+        if (!AppUpdate.canInstall(this)) {
+            updateText.text = "ჩართეთ „ინსტალაციის ნებართვა“ და ისევ დააჭირეთ"
+            pauseReturnUntil = SystemClock.elapsedRealtime() + 3 * 60_000
+            AppUpdate.openInstallPermission(this)
+            return
+        }
+        downloading = true
+        updateText.text = "იტვირთება…"
+        lifecycleScope.launch {
+            try {
+                val apk = AppUpdate.download(this@MainActivity, info) { p ->
+                    updateText.text = "იტვირთება… ${(p * 100).toInt()}%"
+                }
+                updateText.text = "ხელმისაწვდომია განახლება (v${info.versionName})"
+                pauseReturnUntil = SystemClock.elapsedRealtime() + 3 * 60_000
+                AppUpdate.install(this@MainActivity, apk)   // დასრულების შემდეგ აპი თავად გაიხსნება
+            } catch (e: Exception) {
+                updateText.text = "ჩამოტვირთვა ვერ მოხერხდა — სცადეთ ისევ"
+            } finally {
+                downloading = false
+            }
+        }
     }
 
     // ---------- PIN ----------

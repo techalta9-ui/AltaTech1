@@ -1,0 +1,13 @@
+{
+  "rules": {
+    "devices": {
+      ".read": true,
+      "$id": {
+        ".write": true,
+        ".validate": "newData.hasChildren(['id', 'platform', 'lastSeen']) || !newData.exists()"
+      }
+    },
+    ".read": false,
+    ".write": false
+  }
+}

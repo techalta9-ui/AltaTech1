@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>AltaKiosk Admin</title>
+  <style>
+    :root {
+      --bg: #0b1220; --panel: #121a2b; --line: #22304a; --text: #e6ebf5; --muted: #8b97b0;
+      --accent: #38bdf8; --ok: #22c55e; --bad: #ef4444; --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--text);
+      font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    header { display: flex; align-items: center; gap: 12px; padding: 14px 18px;
+      border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 2; }
+    header h1 { font-size: 17px; margin: 0; flex: 1; }
+    header h1 span { color: var(--accent); }
+    nav { display: flex; gap: 4px; padding: 10px 14px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+    nav button { background: none; border: 0; color: var(--muted); padding: 8px 14px; border-radius: 8px;
+      font: inherit; cursor: pointer; white-space: nowrap; }
+    nav button.active { background: var(--panel); color: var(--text); }
+    main { padding: 16px; max-width: 1000px; margin: 0 auto; }
+    section { display: none; } section.active { display: block; }
+    .summary { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+    .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; min-width: 110px; }
+    .stat b { display: block; font-size: 22px; }
+    .stat small { color: var(--muted); }
+    .list { display: grid; gap: 10px; }
+    .dev { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+      display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--bad); grid-row: span 2; }
+    .dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+    .dev .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dev .meta { color: var(--muted); font-size: 13px; grid-column: 2 / 4; }
+    .tag { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+    .tag.play { color: var(--ok); border-color: #14532d; }
+    .tag.stop { color: var(--warn); border-color: #78350f; }
+    .del { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 13px; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+    label { display: block; color: var(--muted); font-size: 13px; margin: 10px 0 6px; }
+    input[type=password], input[type=text] { width: 100%; padding: 10px 12px; border-radius: 8px;
+      border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
+    .btn { background: var(--accent); color: #04121c; border: 0; border-radius: 8px; padding: 10px 16px;
+      font: inherit; font-weight: 600; cursor: pointer; margin-top: 12px; }
+    .btn.secondary { background: var(--line); color: var(--text); }
+    .btn:disabled { opacity: .5; cursor: default; }
+    .progress { height: 8px; background: var(--bg); border-radius: 999px; overflow: hidden; margin-top: 14px; display: none; }
+    .progress div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+    .msg { margin-top: 12px; color: var(--muted); white-space: pre-wrap; }
+    .msg.ok { color: var(--ok); } .msg.err { color: var(--bad); }
+    .empty { color: var(--muted); text-align: center; padding: 30px 0; }
+    .hint { color: var(--muted); font-size: 13px; }
+    .file { margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Alta<span>Kiosk</span> Admin</h1>
+    <span id="live" class="tag">…</span>
+  </header>
+  <nav>
+    <button data-tab="devices" class="active">მოწყობილობები</button>
+    <button data-tab="upload">ვიდეოს ატვირთვა</button>
+    <button data-tab="settings">პარამეტრები</button>
+  </nav>
+  <main>
+    <section id="devices" class="active">
+      <div class="summary">
+        <div class="stat"><b id="sOnline">0</b><small>Online</small></div>
+        <div class="stat"><b id="sOffline">0</b><small>Offline</small></div>
+        <div class="stat"><b id="sPlaying">0</b><small>რეკლამა ეშვება</small></div>
+      </div>
+      <div id="list" class="list"><div class="empty">იტვირთება…</div></div>
+    </section>
+
+    <section id="upload">
+      <div class="card">
+        <div id="current" class="hint">მიმდინარე ვიდეო: …</div>
+        <label>ახალი ვიდეო (.mp4)</label>
+        <input id="file" class="file" type="file" accept="video/mp4,.mp4" />
+        <button id="uploadBtn" class="btn" disabled>ატვირთვა და ჩანაცვლება</button>
+        <div class="progress" id="prog"><div></div></div>
+        <div id="upMsg" class="msg"></div>
+      </div>
+      <p class="hint">ვიდეო აიტვირთება ბოლო (Latest) Release-ში სახელით <b>video.mp4</b> და ძველს ჩაანაცვლებს.
+        ყველა მოწყობილობა ≤10 წუთში თავად ჩამოტვირთავს.</p>
+    </section>
+
+    <section id="settings">
+      <div class="card">
+        <label>GitHub Personal Access Token</label>
+        <input id="token" type="password" placeholder="github_pat_… ან ghp_…" autocomplete="off" />
+        <button id="saveToken" class="btn">შენახვა და შემოწმება</button>
+        <button id="clearToken" class="btn secondary">წაშლა</button>
+        <div id="tokMsg" class="msg"></div>
+      </div>
+      <p class="hint">Token ინახება მხოლოდ ამ მოწყობილობაზე. საჭიროა მხოლოდ ვიდეოს ასატვირთად —
+        მონიტორინგი Token-ის გარეშეც მუშაობს.</p>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

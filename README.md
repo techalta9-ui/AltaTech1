@@ -85,3 +85,40 @@ sudo apt install ./AltaKiosk-1.0.0-amd64.deb     # ან: chmod +x *.AppImage &
 4. დაბრუნდით AltaKiosk-ში — რეკლამა ეშვება.
 5. **Xiaomi / Redmi / POCO:** Settings → Apps → AltaKiosk → Other permissions → **„Display pop-up windows while running in the background“** და **Autostart** — ჩართეთ.
    **Samsung:** Settings → Battery → Background usage limits — AltaKiosk არ უნდა იყოს „Sleeping apps“-ში.
+
+## აპების ონლაინ განახლება
+* ყოველი `main`-ზე ატვირთული ცვლილების შემდეგ GitHub Actions აწყობს ახალ ვერსიას (`1.0.<ნომერი>`) და დებს Release **`app-latest`**-ში (prerelease — ვიდეოს „Latest“ Release-ს არ ეხება).
+* **Windows (.exe) / Linux (.AppImage):** საათში ერთხელ ამოწმებს, ფონურად ჩამოტვირთავს, ჩუმად დააყენებს და რეკლამა ეგრევე გაგრძელდება. `.deb`-ით დაყენებული Linux ავტომატურად **არ** ახლდება — გამოიყენეთ `.AppImage`.
+* **Android:** ქვედა მხარეს ჩნდება პატარა ზოლი „ხელმისაწვდომია განახლება — განახლება“. დაჭერა → ჩამოტვირთვა → ინსტალაციის ფანჯარა → დასრულების შემდეგ აპი თავად იხსნება.
+  პირველად ითხოვს ნებართვას „ამ წყაროდან აპების დაყენება“ — ჩართეთ და ისევ დააჭირეთ.
+
+### Android-ის ხელმოწერა (ერთჯერადი, აუცილებელი განახლებისთვის)
+GitHub → **Settings → Secrets and variables → Actions → New repository secret** — ორი საიდუმლო:
+| სახელი | მნიშვნელობა |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | `keystore-base64.txt` ფაილის მთელი შიგთავსი |
+| `ANDROID_KEYSTORE_PASSWORD` | `password.txt` ფაილის შიგთავსი |
+
+`altakiosk-release.jks` და პაროლი შეინახეთ უსაფრთხო ადგილას — დაკარგვის შემთხვევაში ახალი ვერსია ძველზე ვეღარ დაყენდება.
+Secrets-ის გარეშე APK იწყობა, მაგრამ განახლებად არ შემოგთავაზებთ.
+
+## მოწყობილობების სტატუსი (Firebase)
+ყველა კიოსკი 90 წამში ერთხელ აგზავნის: ID, სახელი, პლატფორმა, online, რეკლამა ეშვება თუ არა, ვიდეოს სახელი, აპის ვერსია, `lastSeen` (სერვერის დრო).
+ბაზა: `https://altakiosk-8c685-default-rtdb.europe-west1.firebasedatabase.app/devices`.
+Firebase Console → Realtime Database → **Rules** — ჩასვით `firebase-database.rules.json`-ის შიგთავსი → **Publish**.
+
+## სამუშაო გრაფიკი (საქართველოს დრო, UTC+4)
+დრო აიღება სერვერიდან (HTTP `Date`), არა მოწყობილობის საათიდან.
+* **Android:** 22:00 — ვიდეო ჩერდება, ეკრანი შავდება (სიკაშკაშე 0) და იძინებს. 10:00 — ეკრანი იღვიძებს და რეკლამა ეშვება.
+* **Windows / Linux:** 22:00 — კომპიუტერი სრულად ითიშება. დილით ხელით ჩართვისას აპი თავად ეშვება.
+  თუ კომპიუტერს 22:00-ის შემდეგ ჩართავთ, ის მაშინვე აღარ გაითიშება (მხოლოდ შემდეგ 22:00-ზე).
+
+## ეკრანის ამოტრიალება (Android)
+`fullSensor` — 4-ვე მიმართულებით (180°-იც), სისტემის Auto-rotate-ისგან დამოუკიდებლად.
+
+## AltaKiosk Admin (Windows `.exe` + Android `.apk`)
+* **მოწყობილობები:** Online / Offline, პლატფორმა, რეკლამა ეშვება თუ არა, ბოლო აქტივობა — რეალურ დროში.
+* **ვიდეოს ატვირთვა:** აირჩიეთ `.mp4` → ჩაანაცვლებს `video.mp4`-ს Latest Release-ში.
+* **Token:** Admin → **პარამეტრები** → ჩასვით GitHub Personal Access Token → „შენახვა და შემოწმება“.
+  Token-ის შექმნა: GitHub → Settings → Developer settings → Personal access tokens → **Fine-grained** →
+  Repository access: *Only select* → `AltaTech1`; Permissions → **Contents: Read and write** → Generate.

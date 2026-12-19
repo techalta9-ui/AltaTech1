@@ -7,6 +7,9 @@ const { pathToFileURL } = require('url');
 const cfg = require('./config');
 const updater = require('./updater');
 const combo = require('./combo');
+const { startAppUpdates } = require('./appupdate');
+const { startHeartbeat } = require('./heartbeat');
+const { startShutdownSchedule } = require('./schedule');
 
 const DEV = process.env.KIOSK_DEV === '1';            // npm run dev — ბლოკის გარეშე, სატესტოდ
 const IS_WIN = process.platform === 'win32';
@@ -18,6 +21,7 @@ let currentVideoUrl = null;
 let exitCombo = combo.parse(cfg.DEFAULT_EXIT_COMBO);
 const updateCombo = combo.parse(cfg.UPDATE_COMBO);   // Ctrl+Shift+Alt+U — ქლაუდის ხელით შემოწმება
 let checking = false;
+let videoPlaying = false;            // renderer-ი გვატყობინებს (Heartbeat-ისთვის)
 let winHook = null;
 let checkTimer = null;
 let checkIntervalMs = cfg.CHECK_INTERVAL_MINUTES * 60_000;
@@ -251,6 +255,16 @@ function secretExit() {
   setTimeout(() => app.exit(0), 300);
 }
 
+// ---------- აპის განახლების დაყენებამდე ----------
+// ინსტალატორმა აპი უნდა დახუროს: ბლოკს ვხსნით, watchdog-ს ვაჩერებთ (exit.flag);
+// NSIS / AppImage ინსტალაციის შემდეგ აპს თავად უშვებს და რეკლამა ეგრევე გრძელდება.
+function prepareForUpdate() {
+  allowQuit = true;
+  try { fs.writeFileSync(exitFlagPath(), 'update'); } catch (_) {}
+  globalShortcut.unregisterAll();
+  stopWinHook();
+}
+
 // ---------- ავტო-გაშვება სისტემის ჩართვისას ----------
 function setupAutostart() {
   if (!app.isPackaged || DEV) return;
@@ -340,10 +354,24 @@ app.whenReady().then(() => {
   }, 1000);
 
   runCheck();
+
+  // აპის ონლაინ განახლება + სტატუსი Firebase-ში
+  if (!DEV) startAppUpdates({ beforeInstall: prepareForUpdate, log: (m) => console.log('[app-update]', m) });
+  // 22:00 (Asia/Tbilisi) — კომპიუტერის სრული გათიშვა
+  if (!DEV && cfg.SHUTDOWN_HOUR != null) {
+    startShutdownSchedule({ hour: cfg.SHUTDOWN_HOUR, beforeShutdown: prepareForUpdate, log: (m) => console.log('[schedule]', m) });
+  }
+  startHeartbeat(() => {
+    const st = updater.readState();
+    let video = null;
+    try { if (st) video = decodeURIComponent(new URL(st.videoUrl).pathname.split('/').pop()); } catch (_) {}
+    return { playing: videoPlaying && !!mainWindow && !mainWindow.isDestroyed(), video };
+  });
 });
 
 ipcMain.on('renderer-ready', () => { if (currentVideoUrl) mainWindow?.webContents.send('video', currentVideoUrl); });
-ipcMain.on('video-error', () => { scheduleCheck(5_000); });
+ipcMain.on('video-error', () => { videoPlaying = false; scheduleCheck(5_000); });
+ipcMain.on('playing', (_e, v) => { videoPlaying = !!v; });
 
 app.on('window-all-closed', () => {
   if (allowQuit) app.exit(0);

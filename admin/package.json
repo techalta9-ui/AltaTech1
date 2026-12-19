@@ -1,0 +1,36 @@
+{
+  "name": "alta-kiosk-admin",
+  "productName": "AltaKiosk Admin",
+  "version": "1.0.0",
+  "description": "AltaKiosk devices monitoring and video upload",
+  "author": "AltaTech <techalta9@users.noreply.github.com>",
+  "license": "UNLICENSED",
+  "homepage": "https://github.com/techalta9-ui/AltaTech1",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "ge.altatech.kiosk.admin",
+    "productName": "AltaKiosk Admin",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["main.js", "web/**/*", "package.json"],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "artifactName": "AltaKiosk-Admin-Setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AltaKiosk Admin"
+    }
+  }
+}

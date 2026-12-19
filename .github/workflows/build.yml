@@ -1,16 +1,21 @@
-# AltaKiosk — ყველა ინსტალატორის ავტომატური აწყობა GitHub-ზე
-# გაშვება: Actions → "Build installers" → Run workflow   (ან ყოველ push-ზე / v* თეგზე)
+# AltaKiosk — ყველა ინსტალატორის აწყობა და გამოქვეყნება
+# - Artifacts: ყოველ გაშვებაზე
+# - Release "app-latest" (prerelease): main-ზე ყოველი push-ის შემდეგ. აქედან ახლდება
+#   დაყენებული აპები (Windows/Linux — electron-updater, Android — android-version.json).
+#   prerelease-ია, ამიტომ ვიდეოს "Latest" Release-ს (video.mp4) არ ეხება.
 name: Build installers
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    tags: ['v*']
-    paths: ['desktop/**', 'android/**', '.github/workflows/**']
+    paths: ['desktop/**', 'android/**', 'admin/**', '.github/workflows/**']
 
 permissions:
   contents: write
+
+env:
+  APP_VERSION: 1.0.${{ github.run_number }}
 
 jobs:
   desktop:
@@ -19,35 +24,59 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            script: dist:win
-            files: desktop/dist/*.exe
+            name: Windows
           - os: ubuntu-latest
-            script: dist:linux
-            files: |
-              desktop/dist/*.deb
-              desktop/dist/*.AppImage
+            name: Linux
     runs-on: ${{ matrix.os }}
     defaults:
       run:
-        working-directory: desktop
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npm install --no-audit --no-fund
-      - run: npm run ${{ matrix.script }}
+
+      - name: Kiosk app
+        working-directory: desktop
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npm version "$APP_VERSION" --no-git-tag-version --allow-same-version
+          npm install --no-audit --no-fund
+          if [ "${{ matrix.name }}" = "Windows" ]; then npm run dist:win; else npm run dist:linux; fi
+
+      - name: Admin app (Windows)
+        if: matrix.name == 'Windows'
+        working-directory: admin
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npm version "$APP_VERSION" --no-git-tag-version --allow-same-version
+          npm install --no-audit --no-fund
+          npm run dist:win
+
       - uses: actions/upload-artifact@v4
+        if: matrix.name == 'Windows'
         with:
-          name: AltaKiosk-${{ runner.os }}
-          path: ${{ matrix.files }}
-      - name: Attach to release (only for v* tags)
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+          name: AltaKiosk-Windows
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/*.exe.blockmap
+            desktop/dist/latest.yml
+      - uses: actions/upload-artifact@v4
+        if: matrix.name == 'Windows'
         with:
-          files: ${{ matrix.files }}
+          name: AltaKiosk-Admin-Windows
+          path: admin/dist/*.exe
+      - uses: actions/upload-artifact@v4
+        if: matrix.name == 'Linux'
+        with:
+          name: AltaKiosk-Linux
+          path: |
+            desktop/dist/*.deb
+            desktop/dist/*.AppImage
+            desktop/dist/latest-linux.yml
 
   android:
     runs-on: ubuntu-latest
@@ -63,14 +92,85 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
-      - run: gradle :app:assembleRelease --no-daemon
-      - run: cp app/build/outputs/apk/release/app-release.apk AltaKiosk.apk
+
+      - name: Release keystore (GitHub Secrets)
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KS" ] && [ -n "$KS_PASS" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/altakiosk-release.jks"
+            echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/altakiosk-release.jks" >> "$GITHUB_ENV"
+            echo "SIGNED=1" >> "$GITHUB_ENV"
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD secrets are missing — APK is debug-signed and will NOT be offered as an auto-update."
+          fi
+
+      - name: Build APKs
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          gradle :app:assembleRelease :admin:assembleRelease --no-daemon \
+            -PappVersionCode=${{ github.run_number }} -PappVersionName="$APP_VERSION"
+          mkdir -p out-app out-admin
+          cp app/build/outputs/apk/release/app-release.apk out-app/AltaKiosk.apk
+          cp admin/build/outputs/apk/release/admin-release.apk out-admin/AltaKiosk-Admin.apk
+          if [ "$SIGNED" = "1" ]; then
+            printf '{"versionCode": %s, "versionName": "%s", "apk": "AltaKiosk.apk"}\n' \
+              "${{ github.run_number }}" "$APP_VERSION" > out-app/android-version.json
+          fi
+
       - uses: actions/upload-artifact@v4
         with:
           name: AltaKiosk-Android
-          path: android/AltaKiosk.apk
-      - name: Attach to release (only for v* tags)
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+          path: android/out-app/*
+      - uses: actions/upload-artifact@v4
         with:
-          files: android/AltaKiosk.apk
+          name: AltaKiosk-Admin-Android
+          path: android/out-admin/*
+
+  publish:
+    needs: [desktop, android]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Publish to release "app-latest"
+        run: |
+          ls -la artifacts
+          if ! gh release view app-latest -R "$REPO" >/dev/null 2>&1; then
+            gh release create app-latest -R "$REPO" --prerelease --latest=false --target "$GITHUB_SHA" \
+              --title "AltaKiosk აპლიკაციები" --notes "იტვირთება…"
+          fi
+          gh release upload app-latest artifacts/* -R "$REPO" --clobber
+
+          # ძველი ვერსიების ფაილების წაშლა (რაც ახლა არ ატვირთულა)
+          NEW=$(cd artifacts && ls -1)
+          gh api "repos/$REPO/releases/tags/app-latest" --jq '.assets[] | "\(.id) \(.name)"' |
+          while read -r id name; do
+            if ! grep -qxF "$name" <<< "$NEW"; then
+              echo "delete stale asset: $name"
+              gh api -X DELETE "repos/$REPO/releases/assets/$id"
+            fi
+          done
+
+          gh release edit app-latest -R "$REPO" --prerelease --latest=false \
+            --title "AltaKiosk აპლიკაციები — v$APP_VERSION" \
+            --notes "ვერსია **$APP_VERSION** ($(date -u +'%Y-%m-%d %H:%M UTC'))
+
+          | ფაილი | რისთვის |
+          |---|---|
+          | AltaKiosk-Setup-$APP_VERSION.exe | Windows კიოსკი |
+          | AltaKiosk-x86_64.AppImage / .deb | Linux კიოსკი |
+          | AltaKiosk.apk | Android კიოსკი |
+          | AltaKiosk-Admin-Setup.exe | Admin — Windows |
+          | AltaKiosk-Admin.apk | Admin — Android |
+
+          დაყენებული აპები აქედან თავად ახლდება. ეს Release prerelease-ია — ვიდეოს (video.mp4) Latest Release-ს არ ეხება."
