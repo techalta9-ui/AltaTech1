@@ -53,3 +53,6 @@ jobs:
             "$cli" hosting:sites:create "$site" --project "$project" --non-interactive
           fi
           "$cli" deploy --project "$project" --only hosting --non-interactive
+          # Preserve existing bookmarks and downloads while moving to SmartClick.
+          jq '.hosting.site="altakiosk"' firebase.json > firebase-legacy.json
+          "$cli" deploy --config firebase-legacy.json --project "$project" --only hosting --non-interactive
