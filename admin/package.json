@@ -1,8 +1,8 @@
 {
   "name": "alta-kiosk-admin",
-  "productName": "SmartClick Admin",
+  "productName": "smartclickhub Admin",
   "version": "1.0.0",
-  "description": "SmartClick devices monitoring and video upload",
+  "description": "smartclickhub devices monitoring and video upload",
   "author": "AltaTech <techalta9@users.noreply.github.com>",
   "license": "UNLICENSED",
   "homepage": "https://github.com/techalta9-ui/AltaTech1",
@@ -17,12 +17,12 @@
   },
   "build": {
     "appId": "ge.altatech.kiosk.admin",
-    "productName": "SmartClick Admin",
+    "productName": "smartclickhub Admin",
     "directories": { "output": "dist", "buildResources": "build" },
     "files": ["main.js", "web/**/*", "package.json"],
     "win": {
       "target": [{ "target": "nsis", "arch": ["x64"] }],
-      "artifactName": "SmartClick-Admin-Setup.${ext}"
+      "artifactName": "smartclickhub-Admin-Setup.${ext}"
     },
     "nsis": {
       "oneClick": true,
@@ -30,7 +30,7 @@
       "runAfterFinish": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "SmartClick Admin"
+      "shortcutName": "smartclickhub Admin"
     }
   }
 }

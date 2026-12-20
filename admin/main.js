@@ -1,9 +1,14 @@
-// SmartClick Admin — Windows (Electron). UI: web/index.html (იგივე, რაც Android Admin-ში)
+// smartclickhub Admin — Windows (Electron). UI: web/index.html (იგივე, რაც Android Admin-ში)
 const { app, BrowserWindow, shell } = require('electron');
 const path = require('path');
 // Keep existing device identity, sessions and cached content after the rename.
-const legacyData = path.join(app.getPath('appData'), 'AltaKiosk Admin');
-if (require('fs').existsSync(legacyData)) app.setPath('userData', legacyData);
+for (const previous of ['AltaKiosk Admin','SmartClick Admin']) {
+  const folder = path.join(app.getPath('appData'), previous);
+  if (require('fs').existsSync(folder)) {
+    app.setPath('userData', folder);
+    break;
+  }
+}
 
 if (!app.requestSingleInstanceLock()) app.quit();
 
@@ -15,7 +20,7 @@ function createWindow() {
     minHeight: 500,
     backgroundColor: '#0b1220',
     autoHideMenuBar: true,
-    title: 'SmartClick Admin',
+    title: 'smartclickhub Admin',
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,

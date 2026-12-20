@@ -1,4 +1,4 @@
-name: SmartClick video publisher
+name: smartclickhub video publisher
 on:
   schedule:
     - cron: '3-58/5 * * * *'

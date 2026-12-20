@@ -11,12 +11,12 @@ class PlaybackService : Service() {
         super.onCreate()
         if (Build.VERSION.SDK_INT >= 26) {
             getSystemService(NotificationManager::class.java).createNotificationChannel(
-                NotificationChannel("play", "SmartClick", NotificationManager.IMPORTANCE_LOW))
+                NotificationChannel("play", "smartclickhub", NotificationManager.IMPORTANCE_LOW))
         }
         val open = PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         startForeground(10, NotificationCompat.Builder(this, "play")
-            .setSmallIcon(R.drawable.ic_launcher).setContentTitle("SmartClick")
+            .setSmallIcon(R.drawable.ic_launcher).setContentTitle("smartclickhub")
             .setContentText("რეკლამა მიმდინარეობს").setOngoing(true).setContentIntent(open).build())
     }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int) = START_NOT_STICKY

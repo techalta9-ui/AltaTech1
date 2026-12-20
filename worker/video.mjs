@@ -27,7 +27,7 @@ function gh(path,method='GET',body) {
   const upload = Buffer.isBuffer(body);
   return request('https://'+(upload?'uploads':'api')+'.github.com'+repo+path,{
     method,body:upload?body:JSON.stringify(body),headers:{Authorization:'Bearer '+process.env.GITHUB_TOKEN,
-      'Content-Type':upload?'video/mp4':'application/json','User-Agent':'SmartClick-Publisher'}},'Release '+method);
+      'Content-Type':upload?'video/mp4':'application/json','User-Agent':'smartclickhub-Publisher'}},'Release '+method);
 }
 // Bootstrap only the existing project administrator, never a new account.
 if(process.env.GITHUB_EVENT_NAME==='push' && !await db('owners')){

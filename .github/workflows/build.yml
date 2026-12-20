@@ -1,4 +1,4 @@
-# SmartClick — ყველა ინსტალატორის აწყობა და გამოქვეყნება
+# smartclickhub — ყველა ინსტალატორის აწყობა და გამოქვეყნება
 # - Artifacts: ყოველ გაშვებაზე
 # - Release "app-latest" (prerelease): main-ზე აპის ან ტესტის ცვლილების შემდეგ. აქედან ახლდება
 #   დაყენებული აპები (Windows/Linux — electron-updater, Android — android-version.json).
@@ -60,7 +60,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: matrix.name == 'Windows'
         with:
-          name: SmartClick-Windows
+          name: smartclickhub-Windows
           path: |
             desktop/dist/*.exe
             desktop/dist/*.exe.blockmap
@@ -68,12 +68,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: matrix.name == 'Windows'
         with:
-          name: SmartClick-Admin-Windows
+          name: smartclickhub-Admin-Windows
           path: admin/dist/*.exe
       - uses: actions/upload-artifact@v4
         if: matrix.name == 'Linux'
         with:
-          name: SmartClick-Linux
+          name: smartclickhub-Linux
           path: |
             desktop/dist/*.deb
             desktop/dist/*.AppImage
@@ -114,23 +114,23 @@ jobs:
           gradle :app:assembleRelease :app:assembleLite :admin:assembleRelease --no-daemon \
             -PappVersionCode=${{ github.run_number }} -PappVersionName="$APP_VERSION"
           mkdir -p out-app out-admin
-          cp app/build/outputs/apk/release/app-release.apk out-app/SmartClick.apk
-          cp app/build/outputs/apk/lite/app-lite.apk out-app/SmartClick-Lite.apk
-          cp out-app/SmartClick.apk out-app/SmartClick-TV.apk
-          cp admin/build/outputs/apk/release/admin-release.apk out-admin/SmartClick-Admin.apk
+          cp app/build/outputs/apk/release/app-release.apk out-app/smartclickhub.apk
+          cp app/build/outputs/apk/lite/app-lite.apk out-app/smartclickhub-Lite.apk
+          cp out-app/smartclickhub.apk out-app/smartclickhub-TV.apk
+          cp admin/build/outputs/apk/release/admin-release.apk out-admin/smartclickhub-Admin.apk
           if [ "$SIGNED" = "1" ]; then
-            printf '{"versionCode": %s, "versionName": "%s", "apk": "SmartClick.apk", "sha256": "%s"}\n' \
-              "${{ github.run_number }}" "$APP_VERSION" "$(sha256sum out-app/SmartClick.apk | cut -d' ' -f1)" > out-app/android-version.json
+            printf '{"versionCode": %s, "versionName": "%s", "apk": "smartclickhub.apk", "sha256": "%s"}\n' \
+              "${{ github.run_number }}" "$APP_VERSION" "$(sha256sum out-app/smartclickhub.apk | cut -d' ' -f1)" > out-app/android-version.json
             printf '{"version":"%s"}\n' "$APP_VERSION" > out-admin/admin-version.json
           fi
 
       - uses: actions/upload-artifact@v4
         with:
-          name: SmartClick-Android
+          name: smartclickhub-Android
           path: android/out-app/*
       - uses: actions/upload-artifact@v4
         with:
-          name: SmartClick-Admin-Android
+          name: smartclickhub-Admin-Android
           path: android/out-admin/*
 
   publish:
@@ -148,19 +148,21 @@ jobs:
 
       - name: Publish to release "app-latest"
         run: |
-          for file in android-version.json admin-version.json SmartClick-Lite.apk SmartClick.apk SmartClick-TV.apk SmartClick-Admin.apk SmartClick-Admin-Setup.exe "SmartClick-Setup-$APP_VERSION.exe" latest.yml latest-linux.yml SmartClick-x86_64.AppImage "SmartClick-$APP_VERSION-amd64.deb"; do
+          for file in android-version.json admin-version.json smartclickhub-Lite.apk smartclickhub.apk smartclickhub-TV.apk smartclickhub-Admin.apk smartclickhub-Admin-Setup.exe "smartclickhub-Setup-$APP_VERSION.exe" latest.yml latest-linux.yml smartclickhub-x86_64.AppImage "smartclickhub-$APP_VERSION-amd64.deb"; do
             test -s "artifacts/$file" || { echo "::error::Missing release asset $file"; exit 1; }
           done
-          cmp artifacts/SmartClick.apk artifacts/SmartClick-TV.apk
-          cp "artifacts/SmartClick-Setup-$APP_VERSION.exe" artifacts/SmartClick-Windows.exe
-          cp "artifacts/SmartClick-$APP_VERSION-amd64.deb" artifacts/SmartClick-Linux.deb
+          cmp artifacts/smartclickhub.apk artifacts/smartclickhub-TV.apk
+          cp "artifacts/smartclickhub-Setup-$APP_VERSION.exe" artifacts/smartclickhub-Windows.exe
+          cp "artifacts/smartclickhub-$APP_VERSION-amd64.deb" artifacts/smartclickhub-Linux.deb
           if ! gh release view app-latest -R "$REPO" >/dev/null 2>&1; then
             gh release create app-latest -R "$REPO" --prerelease --latest=false --target "$GITHUB_SHA" \
-              --title "SmartClick აპლიკაციები" --notes "იტვირთება…"
+              --title "smartclickhub აპლიკაციები" --notes "იტვირთება…"
           fi
           # Preserve old download URLs for already installed versions.
           for suffix in .apk -Lite.apk -TV.apk -Admin.apk -Admin-Setup.exe -Windows.exe -Linux.deb -x86_64.AppImage; do
-            cp "artifacts/SmartClick$suffix" "artifacts/AltaKiosk$suffix"
+            for legacy in AltaKiosk SmartClick; do
+              cp "artifacts/smartclickhub$suffix" "artifacts/$legacy$suffix"
+            done
           done
           gh release upload app-latest artifacts/*.{apk,exe,deb,AppImage} artifacts/*.blockmap -R "$REPO" --clobber
           gh release upload app-latest artifacts/*.{json,yml} -R "$REPO" --clobber
@@ -169,7 +171,7 @@ jobs:
           NEW=$(cd artifacts && ls -1)
           gh api "repos/$REPO/releases/tags/app-latest" --jq '.assets[] | "\(.id) \(.name)"' |
           while read -r id name; do
-            [[ "$name" =~ ^SmartClick-(Setup-)?[0-9]+\.[0-9]+\.[0-9]+(\.exe(\.blockmap)?|-amd64\.deb)$ ]] || continue
+            [[ "$name" =~ ^smartclickhub-(Setup-)?[0-9]+\.[0-9]+\.[0-9]+(\.exe(\.blockmap)?|-amd64\.deb)$ ]] || continue
             if ! grep -qxF "$name" <<< "$NEW"; then
               echo "delete stale asset: $name"
               gh api -X DELETE "repos/$REPO/releases/assets/$id"
@@ -177,17 +179,17 @@ jobs:
           done
 
           gh release edit app-latest -R "$REPO" --prerelease --latest=false \
-            --title "SmartClick აპლიკაციები — v$APP_VERSION" \
+            --title "smartclickhub აპლიკაციები — v$APP_VERSION" \
             --notes "ვერსია **$APP_VERSION** ($(date -u +'%Y-%m-%d %H:%M UTC'))
 
           | ფაილი | რისთვის |
           |---|---|
-          | SmartClick-Setup-$APP_VERSION.exe | Windows კიოსკი |
-          | SmartClick-x86_64.AppImage / .deb | Linux კიოსკი |
-          | SmartClick-Lite.apk | Android · განახლება ბრაუზერიდან, Accessibility-ის გარეშე |
-          | SmartClick-TV.apk | Android TV Box (universal APK) |
-          | SmartClick.apk | Android კიოსკი |
-          | SmartClick-Admin-Setup.exe | Admin — Windows |
-          | SmartClick-Admin.apk | Admin — Android |
+          | smartclickhub-Setup-$APP_VERSION.exe | Windows კიოსკი |
+          | smartclickhub-x86_64.AppImage / .deb | Linux კიოსკი |
+          | smartclickhub-Lite.apk | Android · განახლება ბრაუზერიდან, Accessibility-ის გარეშე |
+          | smartclickhub-TV.apk | Android TV Box (universal APK) |
+          | smartclickhub.apk | Android კიოსკი |
+          | smartclickhub-Admin-Setup.exe | Admin — Windows |
+          | smartclickhub-Admin.apk | Admin — Android |
 
           დაყენებული აპები აქედან თავად ახლდება. ეს Release prerelease-ია — ვიდეოს (video.mp4) Latest Release-ს არ ეხება."

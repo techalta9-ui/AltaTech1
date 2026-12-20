@@ -1,6 +1,6 @@
 {
   "name": "alta-kiosk",
-  "productName": "SmartClick",
+  "productName": "smartclickhub",
   "version": "1.0.0",
   "description": "AltaTech Kiosk / Digital Signage video player",
   "author": "AltaTech <techalta9@users.noreply.github.com>",
@@ -22,7 +22,7 @@
   },
   "build": {
     "appId": "ge.altatech.kiosk",
-    "productName": "SmartClick",
+    "productName": "smartclickhub",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -44,7 +44,7 @@
           ]
         }
       ],
-      "artifactName": "SmartClick-Setup-${version}.${ext}"
+      "artifactName": "smartclickhub-Setup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": true,
@@ -67,7 +67,7 @@
         "libxtst6",
         "libnss3"
       ],
-      "artifactName": "SmartClick-${version}-${arch}.${ext}"
+      "artifactName": "smartclickhub-${version}-${arch}.${ext}"
     },
     "publish": [
       {
@@ -77,7 +77,7 @@
       }
     ],
     "appImage": {
-      "artifactName": "SmartClick-${arch}.AppImage"
+      "artifactName": "smartclickhub-${arch}.AppImage"
     }
   },
   "dependencies": {

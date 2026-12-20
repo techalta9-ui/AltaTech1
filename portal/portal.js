@@ -2,7 +2,7 @@ const toggle = document.getElementById('lang');
 const labels = [...document.querySelectorAll('[data-en]')].map(el => [el,el.textContent]);
 function change(lang) {
   document.documentElement.lang = lang;
-  document.title = 'SmartClick · ' + (lang === 'en' ? 'Downloads' : 'ჩამოტვირთვა');
+  document.title = 'smartclickhub · ' + (lang === 'en' ? 'Downloads' : 'ჩამოტვირთვა');
   toggle.textContent = lang === 'en' ? 'ქარ' : 'EN';
   for (const [el,ka] of labels) el.textContent = lang === 'en' ? el.dataset.en : ka;
 }

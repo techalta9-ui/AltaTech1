@@ -1,10 +1,10 @@
-# AltaKiosk — Kiosk / Digital Signage ვიდეო-ფლეერი
+# smartclickhub — Kiosk / Digital Signage ვიდეო-ფლეერი
 
 | პლატფორმა | ტექნოლოგია | ინსტალატორი |
 |---|---|---|
-| Windows 10/11 (x64) | Electron + HTML5 video | `AltaKiosk-Setup-1.0.0.exe` |
+| Windows 10/11 (x64) | Electron + HTML5 video | `smartclickhub-Windows.exe` |
 | Linux (x64) | Electron + HTML5 video | `.deb` (Ubuntu/Zorin/Mint/Debian), `.AppImage` (ნებისმიერი დისტრიბუცია) |
-| Android 5.0+ | Kotlin + Media3 / ExoPlayer | `AltaKiosk.apk` |
+| Android 5.0+ | Kotlin + Media3 / ExoPlayer | `smartclickhub.apk` |
 
 ## რეპოს სტრუქტურა
 ```
@@ -78,7 +78,7 @@ sudo apt install ./AltaKiosk-1.0.0-amd64.deb     # ან: chmod +x *.AppImage &
 30 წამი შეხების გარეშე → რეკლამა თავისით ბრუნდება. ზარის დროს არ ბრუნდება. გადატვირთვის შემდეგ ავტომატური გაშვება დამოკიდებულია Android-ის ფონური მუშაობის წესებზე.
 
 **დაყენება:**
-1. დააყენეთ `AltaKiosk.apk` (Settings → „უცნობი წყაროები“ ნებართვა).
+1. დააყენეთ `smartclickhub.apk` (Settings → „უცნობი წყაროები“ ნებართვა).
 2. გახსენით AltaKiosk. Accessibility არჩევითია. 30-წამიანი დაბრუნებისთვის დააჭირეთ **„პარამეტრების გახსნა“**.
 3. **Accessibility (მარტივი წვდომა) → Installed apps / Downloaded services → AltaKiosk → ჩართვა → Allow.**
 4. დაბრუნდით AltaKiosk-ში — რეკლამა ეშვება.
@@ -112,7 +112,7 @@ Secrets-ის გარეშე ხელმისაწვდომია მ
 ## ეკრანის ამოტრიალება (Android)
 `fullSensor` — 4-ვე მიმართულებით (180°-იც), სისტემის Auto-rotate-ისგან დამოუკიდებლად.
 
-## AltaKiosk Admin (Windows `.exe` + Android `.apk`)
+## smartclickhub Admin (Windows `.exe` + Android `.apk`)
 * **მოწყობილობები:** Online / Offline, პლატფორმა, რეკლამა ეშვება თუ არა, ბოლო აქტივობა — რეალურ დროში.
 * **ვიდეოს ატვირთვა:** აირჩიეთ `.mp4` → ჩაანაცვლებს `video.mp4`-ს Latest Release-ში.
 * **Token:** Admin → **პარამეტრები** → ჩასვით GitHub Personal Access Token → „შენახვა და შემოწმება“.

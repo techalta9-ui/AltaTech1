@@ -242,7 +242,7 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 override fun onPlayerError(error: PlaybackException) {
-                    Log.e("SmartClick", "player error", error)
+                    Log.e("smartclickhub", "player error", error)
                     status.visibility = View.VISIBLE
                     playerView.postDelayed({ currentFile?.let { f -> currentFile = null; play(f) } }, 3000)
                 }
@@ -253,7 +253,7 @@ class MainActivity : AppCompatActivity() {
                     if (isPlaying && visible) {
                         status.visibility = View.GONE
                         runCatching { androidx.core.content.ContextCompat.startForegroundService(this@MainActivity, service) }
-                            .onFailure { Log.w("SmartClick", "Playback service", it) }
+                            .onFailure { Log.w("smartclickhub", "Playback service", it) }
                     } else stopService(service)
                 }
                 override fun onVolumeChanged(volume: Float) { if (volume != 0f) player?.volume = 0f }
@@ -283,11 +283,11 @@ class MainActivity : AppCompatActivity() {
                     val r = updater.checkOnce()
                     if (r.changed || currentFile == null) play(r.state.file.absolutePath)
                     r.remote.intervalMin?.let { intervalMs = it * 60_000 }
-                    runCatching { checkAppUpdate() }.onFailure { Log.w("SmartClick", "OTA", it) }
+                    runCatching { checkAppUpdate() }.onFailure { Log.w("smartclickhub", "OTA", it) }
                     intervalMs
                 } catch (e: Exception) {
-                    Log.w("SmartClick", "update failed: ${e.message}")
-                    runCatching { checkAppUpdate() }.onFailure { Log.w("SmartClick", "OTA", it) }
+                    Log.w("smartclickhub", "update failed: ${e.message}")
+                    runCatching { checkAppUpdate() }.onFailure { Log.w("smartclickhub", "OTA", it) }
                     if (currentFile == null) 30_000L else intervalMs
                 }
                 delay(wait)
@@ -409,7 +409,7 @@ class MainActivity : AppCompatActivity() {
         if (downloading) return
         if (BuildConfig.BUILD_TYPE == "lite") {
             runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.apkUrl))) }
-                .onFailure { updateText.text = "გახსენით SmartClick Lite-ის ბმული ბრაუზერში" }
+                .onFailure { updateText.text = "გახსენით smartclickhub Lite-ის ბმული ბრაუზერში" }
             return
         }
         if (!AppUpdate.canInstall(this)) {
@@ -466,7 +466,7 @@ class MainActivity : AppCompatActivity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) svc.disableSelf() // ფონური სერვისის გამორთვა
         }
         updateJob?.cancel()
-        Toast.makeText(this, "კიოსკი გაითიშა. ჩასართავად გახსენით SmartClick.", Toast.LENGTH_LONG).show()
+        Toast.makeText(this, "კიოსკი გაითიშა. ჩასართავად გახსენით smartclickhub.", Toast.LENGTH_LONG).show()
         finishAndRemoveTask()
     }
 }

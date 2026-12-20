@@ -1,4 +1,4 @@
-name: Publish SmartClick portal
+name: Publish smartclickhub portal
 
 on:
   push:
@@ -53,6 +53,8 @@ jobs:
             "$cli" hosting:sites:create "$site" --project "$project" --non-interactive
           fi
           "$cli" deploy --project "$project" --only hosting --non-interactive
-          # Preserve existing bookmarks and downloads while moving to SmartClick.
-          jq '.hosting.site="altakiosk"' firebase.json > firebase-legacy.json
-          "$cli" deploy --config firebase-legacy.json --project "$project" --only hosting --non-interactive
+          # Preserve existing bookmarks and downloads while moving to smartclickhub.
+          for legacy in smartclickge altakiosk; do
+            jq --arg legacy "$legacy" '.hosting.site=$legacy' firebase.json > firebase-legacy.json
+            "$cli" deploy --config firebase-legacy.json --project "$project" --only hosting --non-interactive
+          done

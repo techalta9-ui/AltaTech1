@@ -1,4 +1,4 @@
-// SmartClick Admin — მონიტორინგი (Firebase) + ვიდეოს ატვირთვა (GitHub API)
+// smartclickhub Admin — მონიტორინგი (Firebase) + ვიდეოს ატვირთვა (GitHub API)
 'use strict';
 
 const FIREBASE = 'https://altakiosk-8c685-default-rtdb.europe-west1.firebasedatabase.app';
@@ -497,7 +497,7 @@ function updateNotices(){
     if(!up){
       down.push(String(d.name||id));
       if(prior.get(id) && localStorage.getItem('alerts')==='1'){
-        try{new Notification('SmartClick · '+t('კავშირი გაწყდა'),{body:String(d.name||id),tag:id});}catch{}
+        try{new Notification('smartclickhub · '+t('კავშირი გაწყდა'),{body:String(d.name||id),tag:id});}catch{}
       }
     }
     prior.set(id,up);
@@ -581,7 +581,7 @@ $('invite').onsubmit=async e=>{
 document.addEventListener('languagechanged',()=>{notificationLabel();setBranches(branches);if(session)loadRoles();});
 
 const localVersion = window.AdminNative ? window.AdminNative.version() : new URLSearchParams(location.search).get('version');
-$('version').textContent = 'SmartClick Admin · v' + (localVersion || 'dev');
+$('version').textContent = 'smartclickhub Admin · v' + (localVersion || 'dev');
 async function checkAdminUpdate() {
   const android = !!window.AdminNative;
   const local = localVersion;
@@ -593,7 +593,7 @@ async function checkAdminUpdate() {
   if (!/^\d+\.\d+\.\d+$/.test(remote)) throw Error('Invalid version');
   const delta = remote.split('.').map((n, i) => Number(n) - Number(local.split('.')[i])).find(n => n);
   if (!(delta > 0)) return;
-  $('download').href = base + (android ? 'SmartClick-Admin.apk' : 'SmartClick-Admin-Setup.exe');
+  $('download').href = base + (android ? 'smartclickhub-Admin.apk' : 'smartclickhub-Admin-Setup.exe');
   $('download').textContent = t('ხელმისაწვდომია ახალი ვერსია · ') + remote + t(' · ჩამოტვირთვა');
   $('upgrade').hidden = false;
   return true;
