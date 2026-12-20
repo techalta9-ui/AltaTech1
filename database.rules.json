@@ -29,12 +29,51 @@
       "$id": {
         ".read": true,
         ".write": "auth != null && root.child('scheduleAdmins').child(auth.uid).val() === true",
-        ".validate": "newData.isNumber() && newData.val() == now"
+        ".validate": "(newData.isNumber() && newData.val() == now) || (newData.child('stop').isNumber() && newData.child('stop').val() == now)",
+        "stop": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": "false"
+        }
       }
     },
     "scheduleAdmins": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid"
+      }
+    },
+    "videoQueue": {
+      "job": {
+        ".read": "auth != null && root.child('scheduleAdmins').child(auth.uid).val() === true",
+        ".write": "auth != null && root.child('scheduleAdmins').child(auth.uid).val() === true && newData.child('uid').val() === auth.uid && newData.child('at').val() == now && ((newData.child('state').val() === 'writing' && (!data.exists() || data.child('state').val() === 'done' || data.child('state').val() === 'error')) || (newData.child('state').val() === 'queued' && data.child('state').val() === 'writing' && data.child('uid').val() === auth.uid && data.child('id').val() === newData.child('id').val() && data.child('size').val() === newData.child('size').val()))",
+        ".validate": "newData.hasChildren(['uid','id','state','at','size'])",
+        "id": {
+          ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9-]{36}$/)"
+        },
+        "size": {
+          ".validate": "newData.isNumber() && newData.val() >= 12 && newData.val() <= 209715200"
+        },
+        "uid": {
+          ".validate": "true"
+        },
+        "state": {
+          ".validate": "true"
+        },
+        "at": {
+          ".validate": "true"
+        },
+        "$other": {
+          ".validate": "false"
+        }
+      },
+      "parts": {
+        "$id": {
+          "$part": {
+            ".write": "auth != null && root.child('scheduleAdmins').child(auth.uid).val() === true && root.child('videoQueue').child('job').child('id').val() === $id && root.child('videoQueue').child('job').child('uid').val() === auth.uid && root.child('videoQueue').child('job').child('state').val() === 'writing' && !data.exists() && $part.matches(/^(0|[1-9][0-9]?|1[0-9][0-9])$/)",
+            ".validate": "newData.isString() && newData.val().length <= 1398104"
+          }
+        }
       }
     }
   }
