@@ -1,5 +1,7 @@
 # smartclickhub — Kiosk / Digital Signage ვიდეო-ფლეერი
 
+[ჩამოტვირთვა](https://smartclickhub.web.app/) · [მართვის პანელი](https://smartclickhub.web.app/admin/) · [ინსტრუქცია](https://smartclickhub.web.app/#guide)
+
 | პლატფორმა | ტექნოლოგია | ინსტალატორი |
 |---|---|---|
 | Windows 10/11 (x64) | Electron + HTML5 video | `smartclickhub-Windows.exe` |
@@ -38,12 +40,12 @@ android/                  ← Android Studio პროექტი
 ## საიდუმლო გასასვლელი
 * **Windows / Linux:** `Ctrl + Shift + Alt + Q` (ან `version.json`-ის `exitCombo`). `Ctrl + Shift + Alt + U` — ქლაუდის ხელით შემოწმება.
 * **Android:** ეკრანის **ზედა-მარცხენა კუთხეში 5 სწრაფი შეხება** (3 წამში) → PIN **1705** → კიოსკი და ფონური სერვისი ითიშება.
-  ხელახლა ჩასართავად უბრალოდ გახსენით AltaKiosk აპის ხატულიდან.
+  ხელახლა ჩასართავად უბრალოდ გახსენით smartclickhub აპის ხატულიდან.
 
 ## ინსტალატორების აწყობა (უმარტივესი გზა — GitHub Actions)
 1. ატვირთეთ ეს საქაღალდე GitHub რეპოში (მაგ. `AltaTech1`).
 2. **Actions → Build installers → Run workflow.**
-3. ~10 წუთში **Artifacts**-ში გამოჩნდება `AltaKiosk-Windows` (.exe), `AltaKiosk-Linux` (.deb, .AppImage), `AltaKiosk-Android` (.apk).
+3. ~10 წუთში **Artifacts**-ში გამოჩნდება `smartclickhub-Windows` (.exe), `smartclickhub-Linux` (.deb, .AppImage), `smartclickhub-Android` (.apk).
    თუ თეგს `v1.0.0` შექმნით, ფაილები ავტომატურად მიებმება Release-ს.
 
 ### ლოკალურად
@@ -61,11 +63,11 @@ Android: გახსენით `android/` Android Studio-ში → Build →
 `.exe`-ის გაშვების შემდეგ აპი ეგრევე იხსნება და Windows-თან ერთად ავტომატურად ეშვება.
 * Low-Level Keyboard Hook (`src/win/kiosk-hook.ps1`) ბლოკავს **ყველა** ღილაკს სისტემის დონეზე (Win, Alt+Tab, Alt+Esc, Ctrl+Esc, Alt+F4, Ctrl+Shift+Esc…) და მალავს Taskbar-ს.
 * **Ctrl+Alt+Del-ის დაბლოკვა შეუძლებელია** — Windows-ის დაცვაა. ბოლომდე ჩასაკეტად: Group Policy → *Ctrl+Alt+Del Options* → გათიშეთ Task Manager / Lock / Sign out.
-* თუ Taskbar რაიმე მიზეზით დამალული დარჩა: `powershell -ExecutionPolicy Bypass -File "C:\Users\<user>\AppData\Local\Programs\AltaKiosk\resources\app.asar.unpacked\src\win\restore-taskbar.ps1"`.
+* თუ Taskbar რაიმე მიზეზით დამალული დარჩა: `powershell -ExecutionPolicy Bypass -File "C:\Users\<user>\AppData\Local\Programs\smartclickhub\resources\app.asar.unpacked\src\win\restore-taskbar.ps1"`.
 
 ### Linux (Ubuntu / Zorin)
 ```bash
-sudo apt install ./AltaKiosk-1.0.0-amd64.deb     # ან: chmod +x *.AppImage && ./AltaKiosk-*.AppImage
+sudo apt install ./smartclickhub-Linux.deb     # ან: chmod +x *.AppImage && ./smartclickhub-*.AppImage
 ```
 * ავტოსტარტი თავისით ემატება (`~/.config/autostart/altakiosk.desktop`).
 * **შესვლის ეკრანზე აირჩიეთ „Xorg“ სესია** — Wayland ზღუდავს ფოკუსის დაბრუნებას და Super ღილაკის დაბლოკვას.
@@ -79,11 +81,11 @@ sudo apt install ./AltaKiosk-1.0.0-amd64.deb     # ან: chmod +x *.AppImage &
 
 **დაყენება:**
 1. დააყენეთ `smartclickhub.apk` (Settings → „უცნობი წყაროები“ ნებართვა).
-2. გახსენით AltaKiosk. Accessibility არჩევითია. 30-წამიანი დაბრუნებისთვის დააჭირეთ **„პარამეტრების გახსნა“**.
-3. **Accessibility (მარტივი წვდომა) → Installed apps / Downloaded services → AltaKiosk → ჩართვა → Allow.**
-4. დაბრუნდით AltaKiosk-ში — რეკლამა ეშვება.
-5. **Xiaomi / Redmi / POCO:** Settings → Apps → AltaKiosk → Other permissions → **„Display pop-up windows while running in the background“** და **Autostart** — ჩართეთ.
-   **Samsung:** Settings → Battery → Background usage limits — AltaKiosk არ უნდა იყოს „Sleeping apps“-ში.
+2. გახსენით smartclickhub. Accessibility არჩევითია. 30-წამიანი დაბრუნებისთვის დააჭირეთ **„პარამეტრების გახსნა“**.
+3. **Accessibility (მარტივი წვდომა) → Installed apps / Downloaded services → smartclickhub → ჩართვა → Allow.**
+4. დაბრუნდით smartclickhub-ში — რეკლამა ეშვება.
+5. **Xiaomi / Redmi / POCO:** Settings → Apps → smartclickhub → Other permissions → **„Display pop-up windows while running in the background“** და **Autostart** — ჩართეთ.
+   **Samsung:** Settings → Battery → Background usage limits — smartclickhub არ უნდა იყოს „Sleeping apps“-ში.
 
 ## აპების ონლაინ განახლება
 * ყოველი `main`-ზე ატვირთული ცვლილების შემდეგ GitHub Actions აწყობს ახალ ვერსიას (`1.0.<ნომერი>`) და დებს Release **`app-latest`**-ში (prerelease — ვიდეოს „Latest“ Release-ს არ ეხება).

@@ -38,42 +38,42 @@
     "redirects": [
       {
         "source": "/android",
-        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/SmartClick-Lite.apk",
+        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/smartclickhub-Lite.apk",
         "type": 302
       },
       {
         "source": "/full",
-        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/SmartClick.apk",
+        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/smartclickhub.apk",
         "type": 302
       },
       {
         "source": "/tv",
-        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/SmartClick-TV.apk",
+        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/smartclickhub-TV.apk",
         "type": 302
       },
       {
         "source": "/win",
-        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/SmartClick-Windows.exe",
+        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/smartclickhub-Windows.exe",
         "type": 302
       },
       {
         "source": "/linux",
-        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/SmartClick-x86_64.AppImage",
+        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/smartclickhub-x86_64.AppImage",
         "type": 302
       },
       {
         "source": "/deb",
-        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/SmartClick-Linux.deb",
+        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/smartclickhub-Linux.deb",
         "type": 302
       },
       {
         "source": "/admin-apk",
-        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/SmartClick-Admin.apk",
+        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/smartclickhub-Admin.apk",
         "type": 302
       },
       {
         "source": "/admin-exe",
-        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/SmartClick-Admin-Setup.exe",
+        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/smartclickhub-Admin-Setup.exe",
         "type": 302
       }
     ]
