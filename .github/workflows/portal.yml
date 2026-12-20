@@ -1,0 +1,55 @@
+name: Publish AltaKiosk portal
+
+on:
+  push:
+    branches: [main]
+    paths: [portal/**, admin/web/**, firebase.json, .github/workflows/portal.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portal-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Prepare public site
+        run: |
+          node portal/build.mjs
+          node --check public/admin/app.js
+          npm install --prefix "$RUNNER_TEMP/firebase-cli" firebase-tools@16.0.1 --no-audit --no-fund
+      - name: Publish website
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key=$(mktemp "$RUNNER_TEMP/firebase-XXXXXX")
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$key"
+          unset FIREBASE_SERVICE_ACCOUNT
+          jq -e '.type == "service_account" and .project_id == "altakiosk-8c685" and (.client_email | length > 0) and (.private_key | length > 0)' "$key" >/dev/null 2>&1 || {
+            echo "::error::Expected service account JSON for altakiosk-8c685"
+            exit 1
+          }
+          export GOOGLE_APPLICATION_CREDENTIALS="$key"
+          cli="$RUNNER_TEMP/firebase-cli/node_modules/.bin/firebase"
+          project=altakiosk-8c685
+          site=$(jq -r '.hosting.site' firebase.json)
+          "$cli" hosting:sites:list --project "$project" --json > "$RUNNER_TEMP/sites.json"
+          if ! jq -e --arg site "$site" '.. | objects | select((.name? // "") | endswith("/sites/" + $site))' "$RUNNER_TEMP/sites.json" >/dev/null; then
+            "$cli" hosting:sites:create "$site" --project "$project" --non-interactive
+          fi
+          "$cli" deploy --project "$project" --only hosting --non-interactive

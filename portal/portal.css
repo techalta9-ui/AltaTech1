@@ -1,0 +1,42 @@
+*{box-sizing:border-box}
+body{margin:0;color:#f3f7ff;background:radial-gradient(ellipse at 83% 9%,#153543,transparent 48%),#0a1322;min-height:100vh;font:15px/1.55 system-ui,sans-serif}
+header,main{width:min(940px,92%);margin:auto}
+header,header strong,aside,.hero,.extras{display:flex;align-items:center}
+header{gap:16px;padding:20px 0;border-bottom:1px solid #28384b}
+strong{margin-right:auto;font-size:21px;letter-spacing:-.7px}
+strong span,small,a{color:#70ecd2}
+.logo,.admin{background:#67e4c8;color:#0c2232;border-radius:12px;font-weight:750}
+.logo{display:grid;place-items:center;width:36px;height:36px;margin-right:9px}
+.admin,button{display:inline-block;font-size:14px;padding:11px 16px;text-decoration:none}
+button{border:1px solid #435470;border-radius:12px;color:white;background:#142238;cursor:pointer}
+.hero,aside,.extras{justify-content:space-between;gap:20px}
+.hero{padding:40px 0}
+svg{width:35%;flex-shrink:0}
+small{letter-spacing:2px;font-weight:bold}
+h1{font-size:clamp(26px,4vw,41px);line-height:1.25;letter-spacing:-1px;margin:12px 0}
+p,.grid span,footer{color:#b5c6dc;margin:6px 0}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.grid a,aside,details{background:#132138;border:1px solid #2a3d58;border-radius:19px;padding:22px}
+.grid a{display:grid;position:relative;text-decoration:none;color:white;gap:5px;padding-right:64px}
+.grid a:after{content:'↓';position:absolute;right:18px;top:20px;background:#213852;color:#76e7d1;border-radius:50%;width:36px;height:36px;text-align:center;font-size:22px}
+.grid .match,.grid a:hover{border-color:#63dfc8;background:linear-gradient(120deg,#153637,#14263a)}
+.grid a:hover:after,.grid .match:after{color:#0d1b34;background:#6aefd4}
+b{font-size:21px}
+.grid span,em,.extras,footer{font-size:13px}
+em{color:#77e5d1;font-style:normal;font-weight:bold}
+.extras{padding:16px 4px;flex-wrap:wrap}
+aside{margin:12px 0;background:linear-gradient(105deg,#242c57,#122638)}
+aside a{flex-shrink:0}
+details{background:transparent;padding:15px 20px}
+summary{cursor:pointer}
+footer{text-align:center;padding:22px 0}
+:focus-visible{outline:3px solid #ad97ff;outline-offset:3px}
+@media(max-width:650px){
+header{gap:8px;padding:13px 0}strong{font-size:17px}.logo{width:28px;height:28px;margin-right:5px}
+.admin,button{padding:9px;font-size:12px}
+.hero{padding:24px 0}svg{display:none}.grid{grid-template-columns:1fr;gap:10px}
+.grid a{padding:14px 54px 14px 16px;gap:1px}
+.grid a:after{right:12px;top:14px}
+.grid span{margin:0;font-size:12px}b{font-size:18px}
+.extras{gap:10px}aside{display:block;padding:16px}aside a{margin-top:8px}
+}

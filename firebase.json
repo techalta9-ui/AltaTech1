@@ -1,5 +1,81 @@
 {
   "database": {
     "rules": "database.rules.json"
+  },
+  "hosting": {
+    "site": "altakiosk",
+    "public": "public",
+    "ignore": [
+      "**/.*"
+    ],
+    "headers": [
+      {
+        "source": "**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          },
+          {
+            "key": "X-Content-Type-Options",
+            "value": "nosniff"
+          },
+          {
+            "key": "Referrer-Policy",
+            "value": "no-referrer"
+          },
+          {
+            "key": "X-Frame-Options",
+            "value": "DENY"
+          },
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://identitytoolkit.googleapis.com https://*.firebasedatabase.app https://*.firebaseio.com https://api.github.com https://uploads.github.com; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'"
+          }
+        ]
+      }
+    ],
+    "redirects": [
+      {
+        "source": "/android",
+        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/AltaKiosk-Lite.apk",
+        "type": 302
+      },
+      {
+        "source": "/full",
+        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/AltaKiosk.apk",
+        "type": 302
+      },
+      {
+        "source": "/tv",
+        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/AltaKiosk-TV.apk",
+        "type": 302
+      },
+      {
+        "source": "/win",
+        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/AltaKiosk-Windows.exe",
+        "type": 302
+      },
+      {
+        "source": "/linux",
+        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/AltaKiosk-x86_64.AppImage",
+        "type": 302
+      },
+      {
+        "source": "/deb",
+        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/AltaKiosk-Linux.deb",
+        "type": 302
+      },
+      {
+        "source": "/admin-apk",
+        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/AltaKiosk-Admin.apk",
+        "type": 302
+      },
+      {
+        "source": "/admin-exe",
+        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/AltaKiosk-Admin-Setup.exe",
+        "type": 302
+      }
+    ]
   }
 }
