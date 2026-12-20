@@ -104,7 +104,7 @@ Secrets-ის გარეშე ხელმისაწვდომია მ
 ## მოწყობილობების სტატუსი (Firebase)
 ყველა კიოსკი 90 წამში ერთხელ აგზავნის: ID, სახელი, პლატფორმა, online, რეკლამა ეშვება თუ არა, ვიდეოს სახელი, აპის ვერსია, `lastSeen` (სერვერის დრო).
 ბაზა: `https://altakiosk-8c685-default-rtdb.europe-west1.firebasedatabase.app/devices`.
-Firebase Console → Realtime Database → **Rules** — ჩასვით `firebase-database.rules.json`-ის შიგთავსი → **Publish**.
+წესების წყაროა `database.rules.json`. GitHub Actions-ის `firebase-deploy.yml` აქვეყნებს მხოლოდ Realtime Database-ის წესებს. [გამართვის ინსტრუქცია](DEPLOY-GE.md#firebase-ci).
 
 ## სამუშაო გრაფიკი (თბილისი, UTC+4)
 ნაგულისხმევი სამუშაო დროა 10:00–22:00. თითოეული მოწყობილობის დრო იცვლება Admin-ში. Windows და Linux ღამით აჩერებენ ვიდეოს და ათავისუფლებენ ეკრანის ძილის ბლოკს. Windows ქმნის WakeToRun დავალებას. დეტალები და ტესტირების ნაბიჯები იხილეთ [განახლების ინსტრუქციაში](DEPLOY-GE.md).

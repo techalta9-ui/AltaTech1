@@ -1,6 +1,6 @@
 # AltaKiosk — ყველა ინსტალატორის აწყობა და გამოქვეყნება
 # - Artifacts: ყოველ გაშვებაზე
-# - Release "app-latest" (prerelease): main-ზე ყოველი push-ის შემდეგ. აქედან ახლდება
+# - Release "app-latest" (prerelease): main-ზე აპის ან ტესტის ცვლილების შემდეგ. აქედან ახლდება
 #   დაყენებული აპები (Windows/Linux — electron-updater, Android — android-version.json).
 #   prerelease-ია, ამიტომ ვიდეოს "Latest" Release-ს (video.mp4) არ ეხება.
 name: Build installers
@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['desktop/**', 'android/**', 'admin/**', '.github/workflows/**']
+    paths: ['desktop/**', 'android/**', 'admin/**', 'tests/**']
 
 permissions:
   contents: write
