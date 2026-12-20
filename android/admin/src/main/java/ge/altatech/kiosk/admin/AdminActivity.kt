@@ -20,8 +20,8 @@ class AdminActivity : AppCompatActivity() {
     private lateinit var web: WebView
     private var fileCallback: ValueCallback<Array<Uri>>? = null
 
-    private val pickFile = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        fileCallback?.onReceiveValue(if (uri != null) arrayOf(uri) else null)
+    private val pickFile = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+        fileCallback?.onReceiveValue(if (uris.isNotEmpty()) uris.toTypedArray() else null)
         fileCallback = null
     }
 

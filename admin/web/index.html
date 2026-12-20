@@ -61,7 +61,7 @@
 </head>
 <body>
   <header>
-    <svg class="brand" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#5fe2c5"/><path d="M9 29L19 9H23L32 29H26L21 17L15 29Z" fill="#102330"/><circle cx="20.5" cy="27" r="2.6" fill="#102330"/></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" class="brand" aria-hidden="true" viewBox="0 0 108 108"><path fill="#12233D" d="M24 0H84Q108 0 108 24V84Q108 108 84 108H24Q0 108 0 84V24Q0 0 24 0Z"/><path fill="#60E5C0" d="M85 21H42C13 21 13 61 42 61H53L47 47H42C32 47 32 35 42 35H75Z M23 87H60L54 73H33Z"/><path fill="#FAFCFF" d="M54 44L96 65L79 69L90 83L81 90L70 75L65 91Z"/><path fill="#8985FF" d="M72 45L84 35L89 41L77 49Z"/></svg>
     <h1>Smart<span>Click</span> Admin</h1>
     <span id="live" class="tag" hidden>…</span>
     <button id="language" type="button" aria-label="Language">EN</button>
@@ -108,6 +108,9 @@
         <div class="stat"><b id="sOffline">0</b><small>ოფლაინ</small></div>
         <div class="stat"><b id="sPlaying">0</b><small>აჩვენებს</small></div>
       </div>
+      <div id="alerts" role="status" hidden></div>
+      <div class="controls"><label>ფილიალი<select id="branch"><option value="">ყველა</option></select></label>
+        <button class="btn secondary" id="notify">შეტყობინებების ჩართვა</button></div>
       <div class="controls"><label>პლატფორმა <select id="platform">
         <option value="">ყველა</option><option value="Android">Android · ტელეფონი / პლანშეტი</option>
         <option>Android TV Box</option><option>Windows</option><option>Linux</option>
@@ -118,6 +121,7 @@
         <button class="btn" id="groupPlay" disabled>▶ გაშვება</button>
         <button class="btn sendStop" id="groupStop" disabled>■ შეჩერება</button>
       </div>
+      <div id="receipt" role="status" hidden></div>
       <form id="editor" hidden>
         <strong id="target"></strong><p id="scope" class="hint"></p>
         <div class="times">
@@ -129,6 +133,13 @@
         <button class="btn secondary" type="button" id="closeHours">დახურვა</button>
         <div id="hoursMsg" role="status"></div>
       </form>
+      <div id="details" class="card" hidden>
+        <button id="hideDetails" class="btn secondary">დახურვა</button><h3 id="screenName"></h3>
+        <img id="shot" hidden alt="Preview"><p id="frameInfo" class="hint"></p>
+        <p id="totals"></p>
+        <label>ფილიალი<input id="shop" maxlength="60" autocomplete="off"></label>
+        <button class="btn" id="saveShop">ფილიალის შენახვა</button><div id="shopStatus" role="status"></div>
+      </div>
       <div id="list" style="margin-top:12px" class="list"><div class="empty">იტვირთება…</div></div>
     </section>
 
@@ -136,7 +147,9 @@
       <div class="card">
         <div id="current" class="hint">მიმდინარე ვიდეო: …</div>
         <label>ახალი ვიდეო (.mp4)</label>
-        <input id="file" class="file" type="file" accept="video/mp4,.mp4" />
+        <input id="file" class="file" type="file" multiple accept="video/mp4,.mp4" />
+        <p class="hint">ფლეილისტი · 1–10 MP4 · ჯამში 200 MB</p>
+        <div id="playlist"></div>
         <button id="uploadBtn" class="btn" disabled>ატვირთვა და ჩანაცვლება</button>
         <div class="progress" id="prog"><div></div></div>
         <div id="upMsg" class="msg"></div>
@@ -145,6 +158,15 @@
     </section>
 
     <section id="settings">
+      <div class="card" id="roles" hidden>
+        <h2>ადმინისტრატორები</h2>
+        <form id="invite">
+          <label>ელფოსტა<input type="email" id="newEmail" required maxlength="254"></label>
+          <label>დროებითი პაროლი<input type="password" autocomplete="new-password" id="newPass" minlength="12" required></label>
+          <button class="btn" id="addUser">ადმინისტრატორის შექმნა</button>
+        </form>
+        <div id="roleStatus" role="status"></div><div id="members"></div>
+      </div>
       <div class="card account"><b id="account"></b><button class="btn secondary" id="logout">გასვლა</button></div>
     </section>
   </main>

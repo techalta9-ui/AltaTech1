@@ -52,7 +52,7 @@ function startSchedule(onChange) {
   }
   function tick(force = false) {
     const next = shouldSleep(hours, requestedAt, Date.now()+offset);
-    if (force || next !== last) onChange(next);
+    if (force || next !== last) onChange(next,requestedAt);
     last = next;
   }
   function apply(value) {
@@ -128,7 +128,16 @@ function startSchedule(onChange) {
     } catch {}
   }
   watch(url, apply);
-  watch(url.replace('/schedules/', '/playRequests/'), command);
+  const commandURL=url.replace('/schedules/', '/playRequests/');
+  watch(commandURL, command);
+  async function pollCommand() {
+    try {
+      const r=await net.fetch(commandURL,{cache:'no-store',signal:AbortSignal.timeout(8000)});
+      if(r.ok) command(await r.json());
+    } catch {}
+  }
+  setInterval(pollCommand,15000);
+  powerMonitor.on('resume',pollCommand);
   sync();
   setInterval(sync,60000);
   powerMonitor.on('resume',sync);

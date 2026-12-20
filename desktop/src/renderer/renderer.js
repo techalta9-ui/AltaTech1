@@ -29,7 +29,7 @@ window.kiosk.onVideo((url) => {
   play();
 });
 
-video.addEventListener('playing', () => { status.style.display = 'none'; window.kiosk.playing(true); });
+video.addEventListener('playing', () => { if(sleeping){video.pause();return;} status.style.display = 'none'; window.kiosk.playing(true); });
 video.addEventListener('waiting', () => window.kiosk.playing(false));
 video.addEventListener('pause', () => setTimeout(play, 200));       // არასდროს გაჩერდეს
 video.addEventListener('volumechange', () => { if (!video.muted) video.muted = true; });
@@ -56,4 +56,17 @@ window.kiosk.onStatus((text) => {
   toastTimer = setTimeout(() => toast.classList.remove('show'), 4000);
 });
 
+let lastPosition=0, lastFrame=0;
+video.addEventListener('loadedmetadata',()=>{ lastPosition=0; lastFrame=0; });
+video.addEventListener('timeupdate',()=>{
+  if(sleeping || video.paused || !video.videoWidth)return;
+  if(video.currentTime<lastPosition && lastPosition>video.duration*0.8)window.kiosk.cycle();
+  lastPosition=video.currentTime;
+  if(Date.now()-lastFrame<45000)return;
+  lastFrame=Date.now();
+  const canvas=document.createElement('canvas');
+  canvas.width=256;canvas.height=Math.min(480,Math.round(256*video.videoHeight/video.videoWidth));
+  canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
+  window.kiosk.frame(canvas.toDataURL('image/jpeg',0.6).split(',')[1]);
+});
 window.kiosk.ready();

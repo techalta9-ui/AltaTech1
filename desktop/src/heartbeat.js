@@ -34,7 +34,7 @@ function startHeartbeat(getStatus) {
         name: os.hostname(),
         platform,
         online: true,
-        playing: !!s.playing,
+        playing: !!s.playing, command:s.command, seconds:s.seconds, loops:s.loops,
         video: s.video || null,
         appVersion: app.getVersion(),
         lastSeen: { '.sv': 'timestamp' }          // სერვერის დრო — მოწყობილობის საათზე დამოუკიდებლად

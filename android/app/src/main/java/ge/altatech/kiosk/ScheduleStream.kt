@@ -16,6 +16,27 @@ object ScheduleStream {
     fun start(context: Context) {
         if (!started.compareAndSet(false, true)) return
         val c = context.applicationContext
+        // TV networks can silently buffer an SSE stream. Read an independent snapshot too.
+        Thread {
+            val url = "${Heartbeat.FIREBASE_URL}/playRequests/${Heartbeat.deviceId(c)}.json"
+            while (true) {
+                try {
+                    val conn = URL(url).openConnection() as HttpURLConnection
+                    try {
+                        conn.useCaches = false
+                        conn.connectTimeout = 5000
+                        conn.readTimeout = 5000
+                        val raw = conn.inputStream.bufferedReader().use { it.readText().trim() }
+                        val stamp = if (raw.startsWith("{")) -JSONObject(raw).optLong("stop",0L) else raw.toLongOrNull() ?: 0L
+                        if (stamp != 0L) {
+                            if (kotlin.math.abs(Schedule.nowUtc(c)-conn.date) > 15000 && conn.date > 0) Schedule.syncTime(c)
+                            Handler(Looper.getMainLooper()).post { playNow(c, stamp) }
+                        }
+                    } finally { conn.disconnect() }
+                } catch (_: Exception) {}
+                Thread.sleep(15000)
+            }
+        }.start()
         watch(c, "schedules") { receive(c, it) }
         watch(c, "playRequests") { msg ->
             if (msg.optString("path") == "/") {
@@ -33,6 +54,7 @@ object ScheduleStream {
         prefs.edit().putLong("playRequest", stamp).apply()
         Schedule.scheduleAlarms(c)
         MainActivity.current?.applySchedule()
+        Heartbeat.send(c)
         if (Schedule.overrideState(c) != false) return
         ScheduleReceiver().wakeAndPlay(c)
         MainActivity.current?.resumeAd()

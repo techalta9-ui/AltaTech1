@@ -360,18 +360,37 @@ app.whenReady().then(() => {
 
   // აპის ონლაინ განახლება + სტატუსი Firebase-ში
   if (!DEV) startAppUpdates({ beforeInstall: prepareForUpdate, log: (m) => console.log('[app-update]', m) });
-  if (!DEV) startSchedule((sleep) => {
+  let command=0, heartbeat;
+  const statsFile=path.join(app.getPath('userData'),'plays.json');
+  let stats={seconds:0,loops:0};
+  try { stats=JSON.parse(fs.readFileSync(statsFile,'utf8')); } catch {}
+  setInterval(()=>{
+    if (!sleeping && videoPlaying) stats.seconds++;
+  },1000);
+  function persist(){try{fs.writeFileSync(statsFile,JSON.stringify(stats));}catch{}}
+  setInterval(persist,15000);
+  app.on('will-quit',persist);
+  ipcMain.on('cycle',()=>{ if (!sleeping) stats.loops++; });
+  ipcMain.on('frame',(_e,jpeg)=>{
+    if(sleeping || typeof jpeg!=='string' || jpeg.length>60000 || !/^[a-zA-Z0-9+/=]+$/.test(jpeg))return;
+    require('electron').net.fetch(cfg.FIREBASE_URL+'/frames/'+encodeURIComponent(require('./heartbeat').deviceId())+'.json',{
+      method:'PUT',body:JSON.stringify({at:{'.sv':'timestamp'},jpeg}),signal:AbortSignal.timeout(8000)
+    }).catch(()=>{});
+  });
+  if (!DEV) startSchedule((sleep,stamp) => {
+    command=stamp;
+    setTimeout(()=>heartbeat?.sendNow(),500);
     sleeping = sleep;
     if (blocker != null) powerSaveBlocker.stop(blocker);
     blocker = powerSaveBlocker.start(sleep ? 'prevent-app-suspension' : 'prevent-display-sleep');
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('sleep', sleep);
     if (!sleep && !allowQuit) bringToFront();
   });
-  startHeartbeat(() => {
+  heartbeat=startHeartbeat(() => {
     const st = updater.readState();
     let video = null;
     try { if (st) video = decodeURIComponent(new URL(st.videoUrl).pathname.split('/').pop()); } catch (_) {}
-    return { playing: !sleeping && videoPlaying && !!mainWindow && !mainWindow.isDestroyed(), video };
+    return { ...stats, command, playing: !sleeping && videoPlaying && !!mainWindow && !mainWindow.isDestroyed(), video };
   });
 });
 

@@ -28,6 +28,11 @@ function logout(message = '') {
   stream?.close();
   clearTimeout(expiryTimer);
   session = null;
+  activeKey=null; branches={}; prior.clear(); notice=null;
+  $('roles').hidden=$('details').hidden=$('receipt').hidden=$('alerts').hidden=true;
+  $('members').replaceChildren(); $('shot').removeAttribute('src');
+  $('branch').value=''; $('newPass').value=''; $('newEmail').value='';
+  clips=[]; drawClips();
   devices = {};
   lastOk = 0;
   closeHours();
@@ -35,6 +40,7 @@ function logout(message = '') {
   $('signIn').hidden = false;
   $('live').hidden = true;
   $('account').textContent = $('list').textContent = '';
+  $('roleStatus').textContent=$('shopStatus').textContent=$('upMsg').textContent='';
   $('file').value = '';
   $('authMsg').textContent = message;
 }
@@ -72,6 +78,7 @@ $('signIn').onsubmit = async e => {
     document.querySelector('[data-tab="devices"]').click();
     refresh();
     startStream();
+    loadRoles();
   } catch (err) { logout(err instanceof TypeError ? t('კავშირი არ არის') : err.message); }
   finally { $('enter').disabled = false; }
 };
@@ -92,13 +99,15 @@ function esc(s) {
 
 function filteredDevices() {
   return Object.entries(devices || {}).map(([key, d]) => ({ ...(d || {}), key }))
+    .filter(d=>!$('branch').value || (branches[d.key]||'')===JSON.parse($('branch').value))
     .filter(d => !$('platform').value || d.platform === $('platform').value);
 }
 function render() {
+  updateNotices();
   const arr = filteredDevices();
   $('total').textContent = arr.length;
   $('groupPlay').disabled = $('groupStop').disabled = $('groupHours').disabled = !arr.length;
-  const group = $('platform').value || t('ყველა მოწყობილობა');
+  const group = groupLabel();
   $('groupPlay').textContent = t('▶ გაშვება') + ' · ' + group + ' (' + arr.length + ')';
   $('groupStop').textContent = t('■ შეჩერება') + ' · ' + group + ' (' + arr.length + ')';
   $('groupHours').textContent = ($('platform').value ? t('ჯგუფის განრიგი') : t('ყველას განრიგი')) + ' · ' + arr.length;
@@ -117,6 +126,7 @@ function render() {
       </div>
       <div class="name">${esc(d.name || d.key)}</div>
       <div class="badges">
+        ${branches[d.key]?'<span class="tag">'+esc(branches[d.key])+'</span>':''}
         <span class="tag">${esc(d.platform || '?')}</span>
         ${d.isOnline ? `<span class="tag ${d.playing ? 'play' : 'stop'}">${d.playing ? t('რეკლამა ▶') : t('დამალულია')}</span>` : ''}
       </div>
@@ -126,6 +136,7 @@ function render() {
         ${d.isOnline ? '' : ` · <button class="del" data-key="${esc(d.key)}">${t('სიიდან წაშლა')}</button>`}
       </div>
       <div class="actions">
+        <button class="inspect" data-id="${esc(d.key)}">${t('კადრი და მონაცემები')}</button>
         <button class="editHours" data-id="${esc(d.key)}">${t('განრიგი')}</button>
         <button class="sendStop" data-id="${esc(d.key)}">${t('■ შეჩერება')}</button>
         <button class="sendPlay" data-id="${esc(d.key)}">${t('▶ გაშვება')}</button>
@@ -149,6 +160,8 @@ async function refresh() {
     const data = await r.json();
     if (session !== currentSession) return;
     devices = data || {};
+    loadBranches();
+    if(activeKey)updateDetails();
     lastOk = Date.now();
     $('live').textContent = 'Live'; $('live').className = 'tag play';
     render();
@@ -195,7 +208,23 @@ async function loadCurrentVideo() {
   }
 }
 
-$('file').addEventListener('change', () => { $('uploadBtn').disabled = !$('file').files.length; });
+let clips=[];
+function drawClips(){
+  $('playlist').replaceChildren();
+  clips.forEach((clip,i)=>{
+    const row=document.createElement('div');
+    const label=document.createElement('span');
+    label.textContent=(i+1)+'. '+clip.name;
+    row.append(label);
+    for(const [symbol,action] of [['↑',()=>{if(i)clips.splice(i-1,0,...clips.splice(i,1));}],['↓',()=>{if(i+1<clips.length)clips.splice(i+1,0,...clips.splice(i,1));}],['×',()=>clips.splice(i,1)]]){
+      const b=document.createElement('button');b.textContent=symbol;
+      b.onclick=()=>{if(!busy){action();drawClips();}}; row.append(b);
+    }
+    $('playlist').append(row);
+  });
+  $('uploadBtn').disabled=busy || !clips.length;
+}
+$('file').onchange=()=>{clips.push(...Array.from($('file').files));$('file').value='';drawClips();};
 
 function setMsg(id, text, cls = '') { $(id).textContent = text; $(id).className = `msg ${cls}`; }
 
@@ -216,7 +245,7 @@ async function showQueue() {
     const job = await videoDB('job');
     if (!session || busy || !job) return;
     const pending = ['writing','queued'].includes(job.state);
-    $('uploadBtn').disabled = pending || !$('file').files.length;
+    $('uploadBtn').disabled = pending || !clips.length;
     const labels = {
       writing: msg('ვიდეო იტვირთება. შეწყვეტილი ატვირთვა 1 საათში გაუქმდება.','Uploading. Interrupted uploads expire after one hour.'),
       queued: msg('რიგშია. გამოქვეყნებას შეიძლება რამდენიმე წუთზე მეტი დასჭირდეს.','Queued. Publishing may take several minutes or longer.'),
@@ -237,13 +266,14 @@ $('upMsg').after(queueState);
 document.querySelector('[data-tab="upload"]').addEventListener('click',showQueue);
 setInterval(showQueue,15000);
 $('uploadBtn').onclick = async () => {
-  const file = $('file').files[0];
-  if (!session || !file || busy) return;
-  if (!/\.mp4$/i.test(file.name) || file.size < 12 || file.size > 200*chunkSize ||
-      await file.slice(4,8).text() !== 'ftyp') {
-    return setMsg('upMsg',msg('აირჩიე MP4, მაქსიმუმ 200 MB','Choose an MP4 up to 200 MB'),'err');
+  if (!session || !clips.length || busy) return;
+  const items=clips.slice();
+  const file=items.length===1?items[0]:new Blob(items,{type:'video/mp4'});
+  if(items.length>10 || file.size>200*chunkSize || items.some(item=>item.size<12 || !/\.mp4$/i.test(item.name))) {
+    return setMsg('upMsg',t('ფლეილისტი · 1–10 MP4 · ჯამში 200 MB'),'err');
   }
   const job = {id:Array.from(crypto.getRandomValues(new Uint8Array(18)), b=>b.toString(16).padStart(2,'0')).join(''),uid:session.uid,size:file.size,state:'writing',at:{'.sv':'timestamp'}};
+  if(items.length>1)job.sizes=JSON.stringify(items.map(item=>item.size));
   busy = true;
   $('uploadBtn').disabled = $('file').disabled = true;
   const bar = $('prog');
@@ -251,6 +281,7 @@ $('uploadBtn').onclick = async () => {
   bar.firstElementChild.style.width = '0';
   setMsg('upMsg',t('ატვირთვა…'));
   try {
+    for(const item of items)if(await item.slice(4,8).text()!=='ftyp')throw Error('MP4');
     await videoDB('job', job);
     queueState.textContent = '';
     for (let i=0; i*chunkSize<file.size; i++) {
@@ -264,7 +295,7 @@ $('uploadBtn').onclick = async () => {
       bar.firstElementChild.style.width = Math.min(100,(i+1)*chunkSize/file.size*100)+'%';
     }
     await videoDB('job',{...job,state:'queued'});
-    $('file').value = '';
+    $('file').value = ''; clips=[]; drawClips();
     setMsg('upMsg','');
   } catch {
     setMsg('upMsg',msg('ატვირთვა ვერ დადასტურდა. შეამოწმე კავშირი და რიგი.','Upload unconfirmed. Check network and queue.'),'err');
@@ -272,7 +303,7 @@ $('uploadBtn').onclick = async () => {
     busy = false;
     $('file').disabled = false;
     bar.style.display = 'none';
-    $('uploadBtn').disabled = !$('file').files.length;
+    $('uploadBtn').disabled = !clips.length;
     showQueue();
   }
 };
@@ -314,7 +345,7 @@ function openEditor(ids, title, bulk, play = false) {
 }
 function groupEditor(mode = false) {
   const ids = filteredDevices().map(d => d.key);
-  if (ids.length) openEditor(ids, ($('platform').value || t('ყველა მოწყობილობა')) + ' · ' + ids.length, true, mode);
+  if (ids.length) openEditor(ids, groupLabel() + ' · ' + ids.length, true, mode);
 }
 $('groupHours').onclick = () => groupEditor();
 $('groupPlay').onclick = () => groupEditor('play');
@@ -322,7 +353,13 @@ $('groupStop').onclick = () => groupEditor('stop');
 $('list').addEventListener('click', async event => {
   const key = event.target.dataset.id;
   if (!key || !Object.prototype.hasOwnProperty.call(devices, key)) return;
-  if (event.target.matches('.sendPlay,.sendStop')) {
+  if(event.target.matches('.inspect')){openDetails(key);return;}
+  if(event.target.matches('.sendStop')){
+    closeHours();
+    await sendCommand([key], 'stop');
+    return;
+  }
+  if (event.target.matches('.sendPlay')) {
     openEditor([key], devices[key].name || key, false, event.target.matches('.sendStop') ? 'stop' : 'play');
     return;
   }
@@ -351,24 +388,197 @@ $('editor').onsubmit = async event => {
   try {
     if (!session) return;
     if (selected !== target) return;
+    if(play){
+      await sendCommand(ids,play,bulk);
+      if(selected===target)closeHours();
+      return;
+    }
     const hours = { wake, sleep };
-    const base = FIREBASE + (play ? '/playRequests' : '/schedules');
-    const endpoint = base + (bulk ? '' : '/' + encodeURIComponent(ids[0])) + '.json';
-    const stamp = { '.sv': 'timestamp' };
-    const value = play === 'stop' ? {stop:stamp} : play ? stamp : hours;
-    const payload = bulk ? Object.fromEntries(ids.map(id => [id, value])) : value;
+    const endpoint = bulk ? FIREBASE+'/schedules.json' : scheduleUrl(ids[0]);
+    const payload = bulk ? Object.fromEntries(ids.map(id => [id, hours])) : hours;
     const res = await fetch(authorized(endpoint), {
       method: bulk ? 'PATCH' : 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
     });
     if (!res.ok) throw Error(t('შენახვა ვერ მოხერხდა · HTTP ') + res.status);
     if (selected === target) {
       $('confirmGroup').checked = false;
-      $('hoursMsg').textContent = play ? t('ბრძანება გაიგზავნა · შეამოწმე მოწყობილობის სტატუსი.') : t('შენახულია · ') + ids.length + t(' მოწყობილობა · ') + wake + ' – ' + sleep;
+      $('hoursMsg').textContent = t('შენახულია · ') + ids.length + t(' მოწყობილობა · ') + wake + ' – ' + sleep;
     }
   } catch (e) {
     if (selected === target) $('hoursMsg').textContent = e.message;
   } finally { if (selected === target) $('saveHours').disabled = false; }
 };
+
+let branches={},activeKey=null,notice=null,prior=new Map(),branchLoading=false;
+const online=d=>d && d.online!==false && Date.now()-Number(d.lastSeen||0)<OFFLINE_AFTER_MS;
+async function adminDB(path,value,method='PUT'){
+  const write=value!==undefined;
+  const r=await fetch(authorized(FIREBASE+'/'+path+'.json'),write?
+    {method,headers:{'Content-Type':'application/json'},body:JSON.stringify(value)}:{cache:'no-store'});
+  if(!r.ok)throw Error('Firebase HTTP '+r.status);
+  return r.json();
+}
+function groupLabel(){
+  const shop=$('branch').value;
+  return [shop?(JSON.parse(shop)||t('ფილიალის გარეშე')):'',$('platform').value].filter(Boolean).join(' · ') || t('ყველა მოწყობილობა');
+}
+function setBranches(data){
+  branches=data||{};
+  const select=$('branch'), last=select.value;
+  const options=[...new Set(Object.values(branches).filter(x=>typeof x==='string' && x.length))].sort();
+  select.replaceChildren(new Option(t('ყველა'),''),new Option(t('ფილიალის გარეშე'),'""'),...options.map(x=>new Option(x,JSON.stringify(x))));
+  select.value=last;
+  if(select.selectedIndex<0){select.value='';closeHours();}
+}
+async function loadBranches(){
+  if(branchLoading)return;
+  const owner=session;
+  branchLoading=true;
+  try{
+    const data=await adminDB('branches');
+    if(owner && owner===session){setBranches(data);render();}
+  }catch{}finally{branchLoading=false;}
+}
+$('branch').onchange=()=>{closeHours();render();};
+$('saveShop').onclick=async()=>{
+  const id=activeKey;
+  if(!id)return;
+  try{
+    const name=$('shop').value.trim();
+    await adminDB('branches/'+encodeURIComponent(id),name||null);
+    if(activeKey===id)$('shopStatus').textContent=t('შენახულია');
+    closeHours();await loadBranches();
+  }catch(e){$('shopStatus').textContent=e.message;}
+};
+function openDetails(key){
+  activeKey=key;
+  $('shot').hidden=true;
+  $('shop').value=branches[key]||'';
+  $('shopStatus').textContent='';
+  $('details').hidden=false;
+  $('details').scrollIntoView({block:'center'});
+  updateDetails();
+}
+$('hideDetails').onclick=()=>{activeKey=null;$('details').hidden=true;$('shot').removeAttribute('src');};
+async function updateDetails(){
+  const id=activeKey,d=devices[id];
+  if(!d)return $('hideDetails').click();
+  $('screenName').textContent=d.name||id;
+  $('totals').textContent=d.seconds==null?t('საჭიროა განახლება'):
+    Number(d.loops||0)+' '+t('სრული ციკლი')+' · '+(Number(d.seconds)/3600).toFixed(2)+' '+t('საათი')+' · '+Math.floor(Number(d.seconds)/60)+' min';
+  $('frameInfo').textContent=t('კადრი ჯერ არ არის');
+  try{
+    const frame=await adminDB('frames/'+encodeURIComponent(id));
+    if(id!==activeKey)return;
+    if(!frame || !/^[A-Za-z0-9+/=]{1,60000}$/.test(frame.jpeg||'')){$('shot').hidden=true;return;}
+    $('shot').src='data:image/jpeg;base64,'+frame.jpeg;
+    $('shot').hidden=false;
+    $('frameInfo').textContent=[online(d)?d.playing?t('რეკლამა ▶'):t('დამალულია'):t('ოფლაინ'),t('ბოლო კადრი'),ago(frame.at),d.video||''].join(' · ');
+  }catch{if(id===activeKey)$('shot').hidden=true;}
+}
+function notificationLabel(){
+  $('notify').textContent=t(localStorage.getItem('alerts')==='1'?'შეტყობინებების გამორთვა':'შეტყობინებების ჩართვა');
+}
+notificationLabel();
+$('notify').onclick=async()=>{
+  if(localStorage.getItem('alerts')==='1') localStorage.removeItem('alerts');
+  else {
+    try{
+      if(!window.Notification || await Notification.requestPermission()!=='granted')throw Error();
+      localStorage.setItem('alerts','1');
+    } catch {alert(msg('სისტემური შეტყობინება მიუწვდომელია. გაფრთხილება პანელში გამოჩნდება.','System alerts unavailable. See warnings in the dashboard.'));}
+  }
+  notificationLabel();
+};
+function updateNotices(){
+  const down=[];
+  for(const [id,d] of Object.entries(devices)){
+    const up=!!online(d);
+    if(!up){
+      down.push(String(d.name||id));
+      if(prior.get(id) && localStorage.getItem('alerts')==='1'){
+        try{new Notification('SmartClick · '+t('კავშირი გაწყდა'),{body:String(d.name||id),tag:id});}catch{}
+      }
+    }
+    prior.set(id,up);
+  }
+  $('alerts').hidden=!down.length;
+  $('alerts').textContent=t('ოფლაინ')+' · '+down.length+' — '+down.slice(0,5).join(', ')+(down.length>5?'…':'');
+  if(notice?.stamps){
+    const {ids,stamps,mode}=notice;
+    const ack=ids.filter(id=>Number(devices[id]?.command)===stamps[id] && stamps[id]);
+    const applied=ack.filter(id=>online(devices[id]) && devices[id].playing===(mode==='play'));
+    const old=ids.filter(id=>devices[id]?.appVersion && /^1\.0\.([0-9]|1[012])$/.test(devices[id].appVersion));
+    $('receipt').textContent=[t(mode==='stop'?'შეჩერება':'გაშვება'),t('მიღებულია')+' '+ack.length+'/'+ids.length,
+      msg('სტატუსი ემთხვევა','Status matches')+' '+applied.length+'/'+ids.length,
+      old.length?t('საჭიროა განახლება')+' '+old.length:'',ack.length<ids.length?t('პასუხის მოლოდინი'):''].filter(Boolean).join(' · ');
+  }
+}
+async function sendCommand(ids,mode,bulk=false){
+  const request=notice={ids,mode};
+  $('receipt').hidden=false;
+  $('receipt').textContent=t('ინახება…');
+  const stamp={'.sv':'timestamp'};
+  const value=mode==='stop'?{stop:stamp}:stamp;
+  const patch=bulk?Object.fromEntries(ids.map(id=>[id,value])):value;
+  try{
+    const result=await adminDB(bulk?'playRequests':'playRequests/'+encodeURIComponent(ids[0]),patch,bulk?'PATCH':'PUT');
+    if(notice!==request)return;
+    request.stamps=Object.fromEntries(ids.map(id=>{
+      const ack=bulk?result?.[id]:result;
+      return [id,mode==='stop'?-Number(ack?.stop):Number(ack)];
+    }));
+    updateNotices();
+    setTimeout(()=>{if(session && notice===request)refresh();},1500);
+  }catch(e){if(request===notice)$('receipt').textContent=t('შენახვა ვერ მოხერხდა · HTTP ')+e.message;}
+}
+async function loadRoles(){
+  const owner=session;
+  $('roles').hidden=true;
+  try{
+    if(await adminDB('owners/'+encodeURIComponent(owner.uid))!==true || session!==owner)return;
+    const [roles,names]=await Promise.all([adminDB('scheduleAdmins'),adminDB('adminNames')]);
+    if(session!==owner)return;
+    $('roles').hidden=false;
+    $('members').replaceChildren();
+    for(const [uid,enabled] of Object.entries(roles||{})){
+      if(!enabled || uid===owner.uid)continue;
+      const row=document.createElement('div'),label=document.createElement('span'),remove=document.createElement('button');
+      label.textContent=names?.[uid]||uid;
+      remove.textContent=t('წვდომის გაუქმება');
+      remove.onclick=async()=>{
+        if(!confirm(remove.textContent+' · '+label.textContent+'?'))return;
+        try{
+          await adminDB('',{['scheduleAdmins/'+uid]:null,['adminNames/'+uid]:null},'PATCH');
+          await loadRoles();
+        }catch(e){$('roleStatus').textContent=e.message;}
+      };
+      row.append(label,remove);$('members').append(row);
+    }
+  }catch(e){$('roleStatus').textContent=e.message;}
+}
+$('invite').onsubmit=async e=>{
+  e.preventDefault();
+  const owner=session;
+  const email=$('newEmail').value.trim(),password=$('newPass').value;
+  $('newPass').value='';
+  $('addUser').disabled=true;
+  $('roleStatus').textContent=t('ინახება…');
+  try{
+    if(!owner || await adminDB('owners/'+encodeURIComponent(owner.uid))!==true)throw Error('Access denied');
+    const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='+encodeURIComponent(localStorage.getItem('firebaseWebKey')),
+      {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password,returnSecureToken:true})});
+    const data=await r.json();
+    if(!r.ok || !data.localId)throw Error(data.error?.message||'Firebase Auth');
+    if(session!==owner)return;
+    const uid=data.localId;
+    await adminDB('',{['scheduleAdmins/'+uid]:true,['adminNames/'+uid]:email},'PATCH');
+    $('newEmail').value='';
+    $('roleStatus').textContent=t('ადმინისტრატორი დაემატა');
+    await loadRoles();
+  }catch(e){$('roleStatus').textContent=e.message;}finally{$('addUser').disabled=false;}
+};
+document.addEventListener('languagechanged',()=>{notificationLabel();setBranches(branches);if(session)loadRoles();});
 
 const localVersion = window.AdminNative ? window.AdminNative.version() : new URLSearchParams(location.search).get('version');
 $('version').textContent = 'SmartClick Admin · v' + (localVersion || 'dev');

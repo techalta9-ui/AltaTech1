@@ -172,9 +172,15 @@ class MainActivity : AppCompatActivity() {
         heartbeatJob?.cancel()
         heartbeatJob = lifecycleScope.launch {
             var ticks = 0
+            val prefs = getSharedPreferences("kiosk", 0)
+            var seconds = prefs.getLong("seconds",0L)
             while (true) {
                 delay(1_000)
                 applySchedule()                         // 22:00 / 10:00 — სარეზერვო შემოწმება
+                if (player?.isPlaying == true && !night) {
+                    if (++seconds % 10L == 0L) prefs.edit().putLong("seconds",seconds).apply()
+                    if (ticks % 45 == 0) currentFile?.let { Heartbeat.preview(applicationContext,it,player?.currentPosition ?: 0L) }
+                }
                 if (++ticks % 90 == 0 && KioskAccessibilityService.instance == null) Heartbeat.send(this@MainActivity)
             }
         }
@@ -192,6 +198,7 @@ class MainActivity : AppCompatActivity() {
 
     fun applySchedule() {
         val n = Schedule.isNight(this) && Prefs.enabled(this)
+        if (n) player?.pause()
         if (n == night && n == (nightView.visibility == View.VISIBLE)) return
         night = n
         if (n) {
@@ -228,6 +235,12 @@ class MainActivity : AppCompatActivity() {
             videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
             playWhenReady = !night
             addListener(object : Player.Listener {
+                override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+                    if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
+                        val prefs = getSharedPreferences("kiosk",0)
+                        prefs.edit().putLong("loops",prefs.getLong("loops",0L)+1).apply()
+                    }
+                }
                 override fun onPlayerError(error: PlaybackException) {
                     Log.e("SmartClick", "player error", error)
                     status.visibility = View.VISIBLE
@@ -235,6 +248,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
                     videoPlaying = isPlaying
+                    Heartbeat.send(applicationContext)
                     val service = Intent(this@MainActivity, PlaybackService::class.java)
                     if (isPlaying && visible) {
                         status.visibility = View.GONE

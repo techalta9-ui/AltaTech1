@@ -101,3 +101,16 @@ footer button{border:none;background:none}
 .manual button{flex:1;min-width:145px;white-space:normal;font-size:13px}
 .actions{flex-wrap:wrap}
 .actions .sendStop,.manual .sendStop{background:#42212e;color:#ffbcc5;border:1px solid #864459}
+#alerts,#receipt{padding:12px 14px;margin:10px 0;background:#302331;border:1px solid #733845;border-radius:12px;overflow-wrap:anywhere}
+#receipt{background:#122e38;border-color:#24645d;position:sticky;top:68px;z-index:1}
+#details{scroll-margin-top:130px}
+#shot{max-width:100%;border-radius:10px;width:340px;background:#000}
+#hideDetails{float:right}
+#members div,#playlist div{display:flex;align-items:center;gap:6px;padding:9px 0;border-bottom:1px solid var(--line)}
+#members span,#playlist span{flex:1;min-width:0;overflow-wrap:anywhere}
+#members button,#playlist button{color:var(--accent);background:#202f45;border:0;padding:10px;border-radius:9px;cursor:pointer}
+#roles .btn,#details .btn{margin-block:10px}
+#roles,#details{overflow-wrap:anywhere}
+.actions{max-width:345px}
+.actions button{flex:1 1 42%;white-space:normal}
+@media(max-width:720px){.actions{max-width:none}.actions button{flex:1 1 42%}}

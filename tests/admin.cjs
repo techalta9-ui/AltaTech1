@@ -17,10 +17,16 @@ for (const android of [true, false]) test(android ? 'Admin Android' : 'Admin Win
         reads++;
         assert.ok(url.endsWith('?auth=TEST'));
       }
+      if (url.includes('/owners/')) return Response.json(true);
+      if (url.includes('/scheduleAdmins.json') || url.includes('/adminNames.json')) return Response.json({});
+      if (url.includes('signUp'))return Response.json({localId:'newUID'});
       if (url.includes('scheduleAdmins/')) return new Response(JSON.stringify(allowed));
       if (['PUT','PATCH'].includes(opts.method)) saved = [url, JSON.parse(opts.body)];
+      if(url.includes('/branches.json'))return Response.json({abc:'Shop A',xyz:'Shop B'});
+      if(url.includes('/frames/'))return Response.json({jpeg:'AAAA',at:Date.now()});
+      if(url.includes('playRequests/'))return Response.json({stop:1234});
       return new Response(JSON.stringify(url.includes('devices.json') ?
-        { abc:{platform:'Android TV Box',name:'TV'}, xyz:{platform:'Windows'} } :
+        { abc:{platform:'Android TV Box',name:'TV',command:-1234,seconds:5400,loops:10,lastSeen:Date.now(),playing:false}, xyz:{platform:'Windows'} } :
         url.includes('signIn') ? {idToken:'TEST',localId:'tester',expiresIn:3600} :
         url.includes('admin-version') ? {version:'1.0.11'} :
         url.includes('schedules') ? {wake:'09:30',sleep:'23:00'} : {assets:[]}));
@@ -65,6 +71,22 @@ for (const android of [true, false]) test(android ? 'Admin Android' : 'Admin Win
       assert.deepEqual(Object.keys(saved[1]),ids);
       assert.deepEqual(saved[1].abc,{wake:'10:00',sleep:'22:00'});
     }
+    el('branch').value=JSON.stringify('Shop A');el('branch').onchange();
+    assert.equal(w.document.querySelectorAll('.dev').length,1);
+    w.document.querySelector('.dev .sendStop').click();await flush();
+    assert.ok(saved[0].includes('playRequests/abc.json'));
+    assert.deepEqual(saved[1],{stop:{'.sv':'timestamp'}});
+    assert.match(el('receipt').textContent,/1\/1/);
+    w.document.querySelector('.inspect').click();await flush();
+    assert.match(el('totals').textContent,/1.50/);
+    assert.equal(el('shot').hidden,false);
+    el('hideDetails').click();
+    el('branch').value='';el('branch').onchange();
+    assert.equal(el('roles').hidden,false);
+    el('newEmail').value='new@example.org';
+    el('newPass').value='Temporary1234!';
+    el('addUser').click();await flush();
+    assert.deepEqual(saved[1],{'scheduleAdmins/newUID':true,'adminNames/newUID':'new@example.org'});
     w.document.querySelector('.sendPlay').click();
     el('saveHours').click();
     await flush();
