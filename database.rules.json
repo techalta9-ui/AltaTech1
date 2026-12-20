@@ -40,8 +40,11 @@
     },
     "scheduleAdmins": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid"
-      }
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "(auth != null && root.child('scheduleAdmins').child(auth.uid).val() === true && root.child('owners').child(auth.uid).val() === true) && auth.uid !== $uid && !root.child('owners').child($uid).exists()",
+        ".validate": "newData.val() === true"
+      },
+      ".read": "(auth != null && root.child('scheduleAdmins').child(auth.uid).val() === true && root.child('owners').child(auth.uid).val() === true)"
     },
     "videoQueue": {
       "job": {
@@ -65,6 +68,9 @@
         },
         "$other": {
           ".validate": "false"
+        },
+        "sizes": {
+          ".validate": "newData.isString() && newData.val().length <= 150"
         }
       },
       "parts": {
@@ -74,6 +80,41 @@
             ".validate": "newData.isString() && newData.val().length <= 1398104"
           }
         }
+      }
+    },
+    "branches": {
+      ".read": "auth != null && root.child('scheduleAdmins').child(auth.uid).val() === true",
+      "$id": {
+        ".write": "auth != null && root.child('scheduleAdmins').child(auth.uid).val() === true",
+        ".validate": "newData.isString() && newData.val().length <= 60"
+      }
+    },
+    "frames": {
+      "$id": {
+        ".read": "auth != null && root.child('scheduleAdmins').child(auth.uid).val() === true",
+        ".write": "root.child('devices').child($id).exists() && newData.exists()",
+        ".validate": "newData.hasChildren(['at','jpeg']) && newData.child('at').val() == now && newData.child('jpeg').isString() && newData.child('jpeg').val().length <= 60000",
+        "at": {
+          ".validate": "true"
+        },
+        "jpeg": {
+          ".validate": "true"
+        },
+        "$other": {
+          ".validate": "false"
+        }
+      }
+    },
+    "owners": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid"
+      }
+    },
+    "adminNames": {
+      ".read": "(auth != null && root.child('scheduleAdmins').child(auth.uid).val() === true && root.child('owners').child(auth.uid).val() === true)",
+      "$uid": {
+        ".write": "(auth != null && root.child('scheduleAdmins').child(auth.uid).val() === true && root.child('owners').child(auth.uid).val() === true) && auth.uid !== $uid && !root.child('owners').child($uid).exists()",
+        ".validate": "newData.isString() && newData.val().length <= 256"
       }
     }
   }

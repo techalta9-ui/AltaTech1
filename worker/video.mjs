@@ -1,3 +1,4 @@
+import {playlist} from './playlist.mjs';
 import {createSign,createHash} from 'node:crypto';
 const root = 'https://altakiosk-8c685-default-rtdb.europe-west1.firebasedatabase.app';
 const repo = '/repos/techalta9-ui/AltaTech1/releases';
@@ -28,6 +29,14 @@ function gh(path,method='GET',body) {
     method,body:upload?body:JSON.stringify(body),headers:{Authorization:'Bearer '+process.env.GITHUB_TOKEN,
       'Content-Type':upload?'video/mp4':'application/json','User-Agent':'SmartClick-Publisher'}},'Release '+method);
 }
+// Bootstrap only the existing project administrator, never a new account.
+if(process.env.GITHUB_EVENT_NAME==='push' && !await db('owners')){
+  const admins=await db('scheduleAdmins');
+  const uid=Object.keys(admins||{}).find(id=>admins[id]===true && createHash('sha256').update(id).digest('hex')==='850d6d67788cb89b456e91818b36c2fdda939a9f26ca396ebec9068901e9acbe');
+  if(!uid)throw Error('Original owner not found');
+  await db('owners/'+uid,true);
+  console.log('Owner enabled');
+}
 const job = await db('videoQueue/job');
 if (process.env.GITHUB_EVENT_NAME==='schedule' && !['queued','expired','writing'].includes(job?.state)) process.exit(0);
 const release = await gh('/latest');
@@ -40,7 +49,7 @@ async function checkAdmin() {
 async function publish() {
   await checkAdmin();
   if(!Number.isInteger(job.size)||job.size<12||job.size>209715200) throw Error('Size');
-  const file=Buffer.alloc(job.size), step=1048576;
+  let file=Buffer.alloc(job.size), step=1048576;
   for(let offset=0;offset<file.length;offset+=step) {
     const data = await db('videoQueue/parts/'+job.id+'/'+offset/step);
     if(typeof data !== 'string') throw Error('Missing chunk');
@@ -49,6 +58,7 @@ async function publish() {
     part.copy(file,offset);
   }
   if(file.toString('latin1',4,8)!=='ftyp') throw Error('Invalid MP4 header');
+  if(job.sizes)file=playlist(file,job.sizes);
   const name='video.mp4', temp='pending-'+job.id, backup='previous-'+job.id;
   const rename=(a,name)=>gh('/assets/'+a.id,'PATCH',{name});
   const remove=a=>gh('/assets/'+a.id,'DELETE');
@@ -58,7 +68,7 @@ async function publish() {
   const existing=release.assets.find(a=>a.name===temp);
   const asset=existing || await gh('/'+release.id+'/assets?name='+temp,'POST',file);
   try {
-    if(asset.size!==job.size || asset.state!=='uploaded' || (asset.digest && asset.digest!==hash)) throw Error('Upload mismatch');
+    if(asset.size!==file.length || asset.state!=='uploaded' || (asset.digest && asset.digest!==hash)) throw Error('Upload mismatch');
     await checkAdmin();
     if(current) await rename(current,backup);
     try { await rename(asset,name); }
