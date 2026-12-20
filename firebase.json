@@ -38,42 +38,42 @@
     "redirects": [
       {
         "source": "/android",
-        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/AltaKiosk-Lite.apk",
+        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/SmartClick-Lite.apk",
         "type": 302
       },
       {
         "source": "/full",
-        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/AltaKiosk.apk",
+        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/SmartClick.apk",
         "type": 302
       },
       {
         "source": "/tv",
-        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/AltaKiosk-TV.apk",
+        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/SmartClick-TV.apk",
         "type": 302
       },
       {
         "source": "/win",
-        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/AltaKiosk-Windows.exe",
+        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/SmartClick-Windows.exe",
         "type": 302
       },
       {
         "source": "/linux",
-        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/AltaKiosk-x86_64.AppImage",
+        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/SmartClick-x86_64.AppImage",
         "type": 302
       },
       {
         "source": "/deb",
-        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/AltaKiosk-Linux.deb",
+        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/SmartClick-Linux.deb",
         "type": 302
       },
       {
         "source": "/admin-apk",
-        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/AltaKiosk-Admin.apk",
+        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/SmartClick-Admin.apk",
         "type": 302
       },
       {
         "source": "/admin-exe",
-        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/AltaKiosk-Admin-Setup.exe",
+        "destination": "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest/SmartClick-Admin-Setup.exe",
         "type": 302
       }
     ]
