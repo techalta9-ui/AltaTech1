@@ -1,5 +1,10 @@
 'use strict';
 const translations = {
+  "■ შეჩერება": "■ Stop",
+  "ვადასტურებ ბრძანებას ჯგუფისთვის": "Confirm group command",
+  "ბრძანება გაიგზავნა · შეამოწმე მოწყობილობის სტატუსი.": "Command sent. Check device status.",
+  "შეჩერდება შემდეგ გეგმურ გაღვიძებამდე ან ხელით გაშვებამდე. საჭიროა კიოსკი 1.0.12 ან ახალი.": "Stop until the next scheduled wake or manual start. Requires kiosk 1.0.12 or newer.",
+  "ძილის დროს გაშვება მოქმედებს 15 წუთამდე. გეგმურ დაძინებას არ გადასწევს განახლებულ კიოსკზე.": "Play for up to 15 minutes during sleep. Updated kiosks respect scheduled closing time.",
   "მართვის პანელი": "Control panel",
   "შედი ადმინისტრატორის ანგარიშით": "Sign in with your administrator account",
   "ელფოსტა": "Email",
@@ -27,7 +32,7 @@ const translations = {
   "მიმდინარე ვიდეო: …": "Current video…",
   "ახალი ვიდეო (.mp4)": "New video (.mp4)",
   "ატვირთვა და ჩანაცვლება": "Upload and replace",
-  "ვიდეო ჩაანაცვლებს video.mp4-ს. კიოსკები მას მომდევნო შემოწმებისას ჩამოტვირთავენ.": "This replaces video.mp4. Kiosks download it at their next check.",
+  "MP4 · ≤ 200 MB. ვიდეო ჩაანაცვლებს video.mp4-ს. კიოსკები მას მომდევნო შემოწმებისას ჩამოტვირთავენ.": "MP4 · ≤ 200 MB. This replaces video.mp4. Kiosks download it at their next check.",
   "შენახვა და შემოწმება": "Save and verify",
   "წაშლა": "Delete",
   "GitHub Token მხოლოდ ვიდეოს ასატვირთად გჭირდება. ის ამ მოწყობილობაზე ინახება.": "The GitHub token is stored on this device and is only needed for video uploads.",

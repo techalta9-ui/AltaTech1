@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">AltaKiosk</string>
-    <string name="accessibility_description">AltaKiosk-ის რეკლამის ავტომატური დაბრუნება: როცა ტელეფონს 30 წამი არავინ ეხება, რეკლამა ისევ ეშვება. სერვისი ეკრანის შიგთავსს არ კითხულობს და არ ინახავს.</string>
-    <string name="setup_text">რეკლამის ავტომატური დაბრუნებისთვის ჩართეთ AltaKiosk:\n\nპარამეტრები → Accessibility (მარტივი წვდომა) → Installed apps / Downloaded services → AltaKiosk → ჩართვა</string>
+    <string name="app_name">SmartClick</string>
+    <string name="accessibility_description">SmartClick-ის რეკლამის ავტომატური დაბრუნება: როცა ტელეფონს 30 წამი არავინ ეხება, რეკლამა ისევ ეშვება. სერვისი ეკრანის შიგთავსს არ კითხულობს და არ ინახავს.</string>
+    <string name="setup_text">რეკლამის ავტომატური დაბრუნებისთვის ჩართეთ SmartClick:\n\nპარამეტრები → Accessibility (მარტივი წვდომა) → Installed apps / Downloaded services → SmartClick → ჩართვა</string>
     <string name="setup_button">პარამეტრების გახსნა</string>
 </resources>

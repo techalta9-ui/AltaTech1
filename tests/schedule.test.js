@@ -24,3 +24,12 @@ test('remote playback expires 15 minutes after request, including offline time',
   assert.equal(activeRequest(t+60000, t),false);
   assert.equal(activeRequest(null,t),false);
 });
+test('13:45 closes on time even after manual play, stop lasts to next wake',()=>{
+  const {shouldSleep} = require('../desktop/src/schedule');
+  const hours = {wake:'10:00',sleep:'13:45'};
+  assert.equal(shouldSleep(hours,at('13:44'),at('13:45')-1),false);
+  assert.equal(shouldSleep(hours,at('13:44'),at('13:45')),true);
+  assert.equal(shouldSleep(hours,at('13:46'),at('13:47')),false);
+  assert.equal(shouldSleep(hours,-at('11:00'),at('11:15')),true);
+  assert.equal(shouldSleep(hours,-at('11:00'),at('10:00')+86400000),false);
+});

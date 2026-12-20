@@ -97,3 +97,7 @@ footer button{border:none;background:none}
 .account{justify-content:space-between;overflow-wrap:anywhere}
 .account .btn{margin:0}
 @media(max-width:480px){header{gap:7px;padding:10px}.brand{width:30px;height:30px}header h1{font-size:15px}#live{max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#signIn{padding:17px}#signIn h2{font-size:19px}.art svg{max-height:104px}}
+.manual{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.manual button{flex:1;min-width:145px;white-space:normal;font-size:13px}
+.actions{flex-wrap:wrap}
+.actions .sendStop,.manual .sendStop{background:#42212e;color:#ffbcc5;border:1px solid #864459}

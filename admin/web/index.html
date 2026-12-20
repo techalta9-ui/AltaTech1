@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>AltaKiosk Admin</title>
+  <title>SmartClick Admin</title>
   <style>
     :root {
       --bg: #0b1220; --panel: #121a2b; --line: #22304a; --text: #e6ebf5; --muted: #8b97b0;
@@ -62,7 +62,7 @@
 <body>
   <header>
     <svg class="brand" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#5fe2c5"/><path d="M9 29L19 9H23L32 29H26L21 17L15 29Z" fill="#102330"/><circle cx="20.5" cy="27" r="2.6" fill="#102330"/></svg>
-    <h1>Alta<span>Kiosk</span> Admin</h1>
+    <h1>Smart<span>Click</span> Admin</h1>
     <span id="live" class="tag" hidden>…</span>
     <button id="language" type="button" aria-label="Language">EN</button>
   </header>
@@ -114,6 +114,10 @@
       </select></label>
         <button type="button" class="btn" id="groupHours" disabled>საერთო განრიგი</button>
       </div>
+      <div class="manual">
+        <button class="btn" id="groupPlay" disabled>▶ გაშვება</button>
+        <button class="btn sendStop" id="groupStop" disabled>■ შეჩერება</button>
+      </div>
       <form id="editor" hidden>
         <strong id="target"></strong><p id="scope" class="hint"></p>
         <div class="times">
@@ -137,19 +141,11 @@
         <div class="progress" id="prog"><div></div></div>
         <div id="upMsg" class="msg"></div>
       </div>
-      <p class="hint">ვიდეო ჩაანაცვლებს video.mp4-ს. კიოსკები მას მომდევნო შემოწმებისას ჩამოტვირთავენ.</p>
+      <p class="hint">MP4 · ≤ 200 MB. ვიდეო ჩაანაცვლებს video.mp4-ს. კიოსკები მას მომდევნო შემოწმებისას ჩამოტვირთავენ.</p>
     </section>
 
     <section id="settings">
       <div class="card account"><b id="account"></b><button class="btn secondary" id="logout">გასვლა</button></div>
-      <div class="card">
-        <label>GitHub Personal Access Token</label>
-        <input id="token" type="password" placeholder="github_pat_… / ghp_…" autocomplete="off" />
-        <button id="saveToken" class="btn">შენახვა და შემოწმება</button>
-        <button id="clearToken" class="btn secondary">წაშლა</button>
-        <div id="tokMsg" class="msg"></div>
-      </div>
-      <p class="hint">GitHub Token მხოლოდ ვიდეოს ასატვირთად გჭირდება. ის ამ მოწყობილობაზე ინახება.</p>
     </section>
   </main>
   </div>

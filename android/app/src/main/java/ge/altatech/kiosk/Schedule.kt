@@ -31,17 +31,19 @@ object Schedule {
     /** სერვერის დროის განახლება (ფონურ ნაკადზე). */
     fun syncTime(context: Context) {
         try {
-            val c = (URL("https://github.com/").openConnection() as HttpURLConnection).apply {
-                requestMethod = "HEAD"; instanceFollowRedirects = false
+            val c = (URL("${Heartbeat.FIREBASE_URL}/schedules/${Heartbeat.deviceId(context)}.json?ts=${SystemClock.elapsedRealtime()}").openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"; instanceFollowRedirects = false
                 connectTimeout = 10_000; readTimeout = 10_000; useCaches = false
             }
             val t0 = SystemClock.elapsedRealtime()
             c.responseCode
             val t1 = SystemClock.elapsedRealtime()
-            val date = c.getHeaderField("Date"); c.disconnect()
+            val date = c.getHeaderField("Date")
+            c.disconnect()
+            if (t1-t0 > 5000L) return
             val fmt = SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz", Locale.US)
             val server = fmt.parse(date ?: return)?.time ?: return
-            anchorServerMs = server + (t1 - t0) / 2
+            anchorServerMs = server + 500L + (t1 - t0) / 2
             anchorElapsed = t1
             // რესტარტის შემთხვევისთვის — სხვაობა მოწყობილობის საათთან
             context.getSharedPreferences("kiosk", Context.MODE_PRIVATE).edit()
@@ -63,14 +65,20 @@ object Schedule {
     }
 
     const val PLAY_WINDOW = 900000L
-    private fun remaining(c: Context): Long {
-        val stamp = c.getSharedPreferences("kiosk", 0).getLong("playRequest", 0L)
-        val age = nowUtc(c) - stamp
-        return if (age in -30000L until PLAY_WINDOW) PLAY_WINDOW - age else 0L
+    // Signed timestamp: negative for stop, positive for play.
+    fun overrideState(c: Context, now: Long = nowUtc(c)): Boolean? {
+        val value = c.getSharedPreferences("kiosk", 0).getLong("playRequest", 0L)
+        val stamp = kotlin.math.abs(value)
+        val age = now - stamp
+        if (age !in -30000L until DAY_MS) return null
+        val edge = if (value < 0) wake(c) else sleep(c)
+        val elapsed = (now + TBILISI_OFFSET_MS + DAY_MS - edge * 60000L) % DAY_MS
+        if (age > elapsed || (value > 0 && age >= PLAY_WINDOW)) return null
+        return value < 0
     }
 
     fun isNight(context: Context): Boolean {
-        if (remaining(context) > 0) return false
+        overrideState(context)?.let { return it }
         val t = (tbilisiMsOfDay(context) / 60000).toInt()
         val w = wake(context)
         val s = sleep(context)
@@ -98,7 +106,9 @@ object Schedule {
     /** ორივე მაღვიძარას დაყენება. ELAPSED_REALTIME — მოწყობილობის (შესაძლოა არეული) საათისგან დამოუკიდებლად. */
     fun scheduleAlarms(context: Context) {
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val left = remaining(context)
+        val left = if (overrideState(context) == false)
+            context.getSharedPreferences("kiosk", 0).getLong("playRequest", 0L) + PLAY_WINDOW - nowUtc(context)
+            else 0L
         if (left > 0) set(am, left, pi(context, ACTION_SLEEP, 2202))
         set(am, msUntil(context, sleep(context)), pi(context, ACTION_SLEEP, 2201))
         set(am, msUntil(context, wake(context)), pi(context, ACTION_WAKE, 1001))

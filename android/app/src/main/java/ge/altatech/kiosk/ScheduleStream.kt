@@ -19,7 +19,7 @@ object ScheduleStream {
         watch(c, "schedules") { receive(c, it) }
         watch(c, "playRequests") { msg ->
             if (msg.optString("path") == "/") {
-                val stamp = msg.optLong("data", 0L)
+                val stamp = msg.optJSONObject("data")?.let { -it.optLong("stop", 0L) } ?: msg.optLong("data", 0L)
                 Handler(Looper.getMainLooper()).post { playNow(c, stamp) }
             }
         }
@@ -28,11 +28,12 @@ object ScheduleStream {
     private fun playNow(c: Context, stamp: Long) {
         if (!Prefs.enabled(c)) return
         val prefs = c.getSharedPreferences("kiosk", 0)
-        val age = Schedule.nowUtc(c) - stamp
-        if (age !in -30000L until Schedule.PLAY_WINDOW || stamp <= prefs.getLong("playRequest", 0L)) return
+        val age = Schedule.nowUtc(c) - kotlin.math.abs(stamp)
+        if (age !in -30000L until 86400000L || kotlin.math.abs(stamp) <= kotlin.math.abs(prefs.getLong("playRequest", 0L))) return
         prefs.edit().putLong("playRequest", stamp).apply()
         Schedule.scheduleAlarms(c)
         MainActivity.current?.applySchedule()
+        if (Schedule.overrideState(c) != false) return
         ScheduleReceiver().wakeAndPlay(c)
         MainActivity.current?.resumeAd()
     }
@@ -50,12 +51,16 @@ object ScheduleStream {
                         conn.inputStream.bufferedReader().useLines { lines ->
                             lines.filter { it.startsWith("data:") }.forEach { line ->
                                 val raw = line.substringAfter(':').trim()
-                                if (raw.startsWith("{")) handle(JSONObject(raw))
+                                if (raw.startsWith("{")) {
+                                    val event = JSONObject(raw)
+                                    if (event.optString("path") != "/") throw java.io.IOException("Reload full snapshot")
+                                    handle(event)
+                                }
                             }
                         }
                     } finally { conn.disconnect() }
                 } catch (e: Exception) { android.util.Log.w("AltaSchedule", e.toString()) }
-                Thread.sleep(30000)
+                Thread.sleep(5000)
             }
         }.start()
     }

@@ -15,7 +15,7 @@ import java.net.URL
 
 /**
  * აპის განახლება GitHub Release "app-latest"-იდან (prerelease — ვიდეოს Latest Release-ს არ ეხება).
- * android-version.json: { "versionCode": 12, "versionName": "1.0.12", "apk": "AltaKiosk.apk" }
+ * android-version.json: { "versionCode": 12, "versionName": "1.0.12", "apk": "SmartClick.apk" }
  */
 object AppUpdate {
     private const val BASE = "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest"
@@ -47,7 +47,7 @@ object AppUpdate {
                 if (code <= BuildConfig.VERSION_CODE) return@withContext null
                 val digest = j.optString("sha256")
                 if (!Regex("[a-f0-9]{64}").matches(digest)) return@withContext null
-                val apk = if (BuildConfig.BUILD_TYPE == "lite") "AltaKiosk-Lite.apk" else "AltaKiosk.apk"
+                val apk = if (BuildConfig.BUILD_TYPE == "lite") "SmartClick-Lite.apk" else "SmartClick.apk"
                 Info(code, j.optString("versionName", code.toString()), "$BASE/$apk", digest)
             } finally { c.disconnect() }
         } catch (_: Exception) { null }
@@ -57,7 +57,7 @@ object AppUpdate {
     suspend fun download(context: Context, info: Info, onProgress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
 
-        val target = File(dir, "AltaKiosk-${info.versionCode}.apk")
+        val target = File(dir, "SmartClick-${info.versionCode}.apk")
         fun verified(): Boolean {
             if (!target.isFile) return false
             val hash = java.security.MessageDigest.getInstance("SHA-256")
@@ -96,7 +96,7 @@ object AppUpdate {
         target
     }
 
-    /** Android 8+: „უცნობი წყაროებიდან ინსტალაციის“ ნებართვა AltaKiosk-ისთვის. */
+    /** Android 8+: „უცნობი წყაროებიდან ინსტალაციის“ ნებართვა SmartClick-ისთვის. */
     fun canInstall(context: Context): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
 

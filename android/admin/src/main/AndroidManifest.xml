@@ -6,7 +6,7 @@
     <application
         android:allowBackup="false"
         android:icon="@drawable/ic_launcher"
-        android:label="AltaKiosk Admin"
+        android:label="SmartClick Admin"
         android:theme="@style/AdminTheme">
         <activity
             android:name=".AdminActivity"

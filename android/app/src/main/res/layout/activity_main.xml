@@ -76,7 +76,7 @@
             android:textSize="13sp" />
     </LinearLayout>
 
-    <!-- ჩანს მხოლოდ მაშინ, თუ AltaKiosk-ის Accessibility სერვისი ჯერ არ არის ჩართული -->
+    <!-- ჩანს მხოლოდ მაშინ, თუ SmartClick-ის Accessibility სერვისი ჯერ არ არის ჩართული -->
     <LinearLayout
         android:id="@+id/setup"
         android:layout_width="match_parent"

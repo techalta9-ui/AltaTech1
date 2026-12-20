@@ -25,17 +25,14 @@ class AdminActivity : AppCompatActivity() {
         fileCallback = null
     }
 
-    /** Token ინახება მხოლოდ ამ ტელეფონზე (SharedPreferences, აპის პირად საცავში). */
     inner class NativeBridge {
-        private val prefs = getSharedPreferences("admin", Context.MODE_PRIVATE)
         @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
-        @JavascriptInterface fun getToken(): String = prefs.getString("gh_token", "") ?: ""
-        @JavascriptInterface fun setToken(v: String) { prefs.edit().putString("gh_token", v).apply() }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        getSharedPreferences("admin", Context.MODE_PRIVATE).edit().remove("gh_token").apply()
         web = WebView(this)
         setContentView(web)
         web.setBackgroundColor(0xFF0B1220.toInt())

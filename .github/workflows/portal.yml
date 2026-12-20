@@ -1,4 +1,4 @@
-name: Publish AltaKiosk portal
+name: Publish SmartClick portal
 
 on:
   push:

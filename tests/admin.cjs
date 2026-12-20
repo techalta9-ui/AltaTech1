@@ -70,5 +70,11 @@ for (const android of [true, false]) test(android ? 'Admin Android' : 'Admin Win
     await flush();
     assert.match(saved[0], /playRequests\/(abc|xyz)\.json/);
     assert.deepEqual(saved[1],{'.sv':'timestamp'});
+    for (const mode of ['groupPlay','groupStop']) {
+      el(mode).click(); el('confirmGroup').checked = true; el('saveHours').click(); await flush();
+      assert.ok(saved[0].endsWith('/playRequests.json?auth=TEST'));
+      const at = {'.sv':'timestamp'}; const cmd = mode === 'groupPlay' ? at : {stop:at};
+      assert.deepEqual(saved[1],{abc:cmd,xyz:cmd});
+    }
   } finally { w.close(); }
 });

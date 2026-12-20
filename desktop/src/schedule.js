@@ -14,12 +14,25 @@ function asleep({ wake, sleep }, utc = Date.now()) {
 function activeRequest(stamp, now = Date.now()) {
   return Number.isSafeInteger(stamp) && stamp <= now + 30000 && now < stamp + 900000;
 }
+function shouldSleep(hours, request, now = Date.now()) {
+  const stop = request < 0;
+  const edge = (stop ? hours.wake : hours.sleep).split(':').map(Number);
+  const since = (now + 14400000 + 86400000 - (edge[0]*60 + edge[1])*60000) % 86400000;
+  const age = now - Math.abs(request);
+  if (age >= -30000 && age <= since && (stop || activeRequest(request, now))) return stop;
+  return asleep(hours, now);
+}
 function startSchedule(onChange) {
   const { app, powerMonitor, net } = require('electron');
   const { deviceId } = require('./heartbeat');
   const url = require('./config').FIREBASE_URL + '/schedules/' + encodeURIComponent(deviceId()) + '.json';
   const file = path.join(app.getPath('userData'), 'schedule.json');
-  let requestedAt = 0;
+  let requestedAt = 0, offset = 0;
+  const state = file + '.command';
+  try {
+    const saved = JSON.parse(fs.readFileSync(state,'utf8'));
+    if (Number.isSafeInteger(saved)) requestedAt = saved;
+  } catch {}
   let hours = defaults, last, registered, pending = false;
   try {
     const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -38,7 +51,7 @@ function startSchedule(onChange) {
       });
   }
   function tick(force = false) {
-    const next = !activeRequest(requestedAt) && asleep(hours);
+    const next = shouldSleep(hours, requestedAt, Date.now()+offset);
     if (force || next !== last) onChange(next);
     last = next;
   }
@@ -78,14 +91,15 @@ function startSchedule(onChange) {
           for (const line of lines) {
             if (!line.startsWith('data:')) continue;
             const msg = JSON.parse(line.slice(5));
-            if (msg?.path === '/') handle(msg.data);
+            if (msg && msg.path !== '/') throw Error('Reload full snapshot');
+            if (msg) handle(msg.data);
           }
         }
       } catch (e) { console.warn(e.message); }
       finally {
         clearTimeout(timer);
         active.abort();
-        if (controller === active) retry = setTimeout(stream, 30000);
+        if (controller === active) retry = setTimeout(stream, 5000);
       }
     }
     stream();
@@ -93,14 +107,33 @@ function startSchedule(onChange) {
   }
   tick();
   register();
-  watch(url, apply);
-  watch(url.replace('/schedules/', '/playRequests/'), stamp => {
-    if (!activeRequest(stamp) || stamp <= requestedAt) return;
+  function command(value) {
+    const stamp = value?.stop ? -value.stop : value;
+    if (!Number.isSafeInteger(stamp) || Math.abs(stamp) <= Math.abs(requestedAt)) return;
     requestedAt = stamp;
+    try { fs.writeFileSync(state,JSON.stringify(stamp)); } catch {}
     tick(true);
-  });
+  }
+  async function sync() {
+    const start = Date.now();
+    const snapshot = hours;
+    try {
+      const r = await net.fetch(url+'?ts='+start,{cache:'no-store',signal:AbortSignal.timeout(8000)});
+      const end = Date.now(), date = Date.parse(r.headers.get('Date'));
+      if (!r.ok) return;
+      if (Number.isFinite(date) && end-start < 5000) offset = date+500-Math.round((start+end)/2);
+      const data = await r.json();
+      if (snapshot === hours && (data?.wake !== hours.wake || data?.sleep !== hours.sleep)) apply(data);
+      tick();
+    } catch {}
+  }
+  watch(url, apply);
+  watch(url.replace('/schedules/', '/playRequests/'), command);
+  sync();
+  setInterval(sync,60000);
+  powerMonitor.on('resume',sync);
   setInterval(tick, 1000);
   setInterval(register, 300000);
   powerMonitor.on('resume', () => tick(true));
 }
-module.exports = { valid, asleep, activeRequest, startSchedule };
+module.exports = { shouldSleep, valid, asleep, activeRequest, startSchedule };

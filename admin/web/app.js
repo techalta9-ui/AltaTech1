@@ -1,4 +1,4 @@
-// AltaKiosk Admin — მონიტორინგი (Firebase) + ვიდეოს ატვირთვა (GitHub API)
+// SmartClick Admin — მონიტორინგი (Firebase) + ვიდეოს ატვირთვა (GitHub API)
 'use strict';
 
 const FIREBASE = 'https://altakiosk-8c685-default-rtdb.europe-west1.firebasedatabase.app';
@@ -8,17 +8,7 @@ const OFFLINE_AFTER_MS = 4 * 60 * 1000;   // heartbeat ყოველ 90 წა
 
 const $ = (id) => document.getElementById(id);
 
-// ---------- Token-ის შენახვა (Android-ზე — SharedPreferences, სხვაგან localStorage) ----------
-const store = {
-  get() {
-    try { if (window.AdminNative) return window.AdminNative.getToken() || ''; } catch (_) {}
-    try { return localStorage.getItem('gh_token') || ''; } catch (_) { return ''; }
-  },
-  set(v) {
-    try { if (window.AdminNative) { window.AdminNative.setToken(v); return; } } catch (_) {}
-    try { if (v) localStorage.setItem('gh_token', v); else localStorage.removeItem('gh_token'); } catch (_) {}
-  }
-};
+localStorage.removeItem('gh_token');
 
 // ---------- ჩანართები ----------
 document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => {
@@ -45,7 +35,7 @@ function logout(message = '') {
   $('signIn').hidden = false;
   $('live').hidden = true;
   $('account').textContent = $('list').textContent = '';
-  $('file').value = $('token').value = '';
+  $('file').value = '';
   $('authMsg').textContent = message;
 }
 $('logout').onclick = () => { logout(); location.reload(); };
@@ -71,14 +61,14 @@ $('signIn').onsubmit = async e => {
     const permission = await fetch(FIREBASE + '/scheduleAdmins/' + encodeURIComponent(localId) + '.json?auth=' + encodeURIComponent(idToken), { cache:'no-store' });
     if (!permission.ok || await permission.json() !== true) throw Error(t('ამ ანგარიშს მართვის უფლება არ აქვს'));
     localStorage.setItem('firebaseWebKey',key);
-    session = { token: idToken, until: Date.now() + (Number(expiresIn) - 60) * 1000 };
+    session = { uid:localId, token: idToken, until: Date.now() + (Number(expiresIn) - 60) * 1000 };
     expiryTimer = setTimeout(() => logout(t('სესია დასრულდა')), session.until - Date.now());
     $('account').textContent = email;
     $('signIn').hidden = true;
     $('workspace').hidden = false;
     $('live').hidden = false;
     $('authMsg').textContent = '';
-    $('token').value = store.get() ? '••••••••••••' : '';
+
     document.querySelector('[data-tab="devices"]').click();
     refresh();
     startStream();
@@ -107,7 +97,10 @@ function filteredDevices() {
 function render() {
   const arr = filteredDevices();
   $('total').textContent = arr.length;
-  $('groupHours').disabled = !arr.length;
+  $('groupPlay').disabled = $('groupStop').disabled = $('groupHours').disabled = !arr.length;
+  const group = $('platform').value || t('ყველა მოწყობილობა');
+  $('groupPlay').textContent = t('▶ გაშვება') + ' · ' + group + ' (' + arr.length + ')';
+  $('groupStop').textContent = t('■ შეჩერება') + ' · ' + group + ' (' + arr.length + ')';
   $('groupHours').textContent = ($('platform').value ? t('ჯგუფის განრიგი') : t('ყველას განრიგი')) + ' · ' + arr.length;
   arr.forEach((d) => { d.isOnline = d.online !== false && Date.now() - (d.lastSeen || 0) < OFFLINE_AFTER_MS; });
   arr.sort((a, b) => (b.isOnline - a.isOnline) || String(a.name).localeCompare(String(b.name)));
@@ -134,6 +127,7 @@ function render() {
       </div>
       <div class="actions">
         <button class="editHours" data-id="${esc(d.key)}">${t('განრიგი')}</button>
+        <button class="sendStop" data-id="${esc(d.key)}">${t('■ შეჩერება')}</button>
         <button class="sendPlay" data-id="${esc(d.key)}">${t('▶ გაშვება')}</button>
       </div>
     </div>`).join('');
@@ -180,23 +174,10 @@ setInterval(refresh, 15_000);   // სარეზერვო polling
 setInterval(() => { if (session) render(); }, 10_000);    // „წამის წინ“ / Online-Offline განახლება
 
 // ---------- GitHub ----------
-function gh(path, opts = {}) {
-  const token = store.get();
-  return fetch(path.startsWith('http') ? path : `${API}${path}`, {
-    ...opts,
-    headers: {
-      Accept: 'application/vnd.github+json',
-      'X-GitHub-Api-Version': '2022-11-28',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(opts.headers || {})
-    }
-  });
-}
-
 async function latestRelease() {
-  const r = await gh('/releases/latest');
+  const r = await fetch(API+'/releases/latest',{cache:'no-store'});
   if (r.status === 404) throw new Error(t('რეპოში Latest Release არ არის'));
-  if (r.status === 401) throw new Error(t('Token არასწორია ან ვადაგასულია'));
+
   if (!r.ok) throw new Error(`GitHub HTTP ${r.status}`);
   return r.json();
 }
@@ -218,100 +199,83 @@ $('file').addEventListener('change', () => { $('uploadBtn').disabled = !$('file'
 
 function setMsg(id, text, cls = '') { $(id).textContent = text; $(id).className = `msg ${cls}`; }
 
-function uploadWithProgress(url, file, token, onProgress) {
-  return new Promise((resolve, reject) => {
-    const x = new XMLHttpRequest();
-    x.open('POST', url);
-    x.setRequestHeader('Authorization', `Bearer ${token}`);
-    x.setRequestHeader('Accept', 'application/vnd.github+json');
-    x.setRequestHeader('Content-Type', 'video/mp4');
-    x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
-    x.onload = () => (x.status >= 200 && x.status < 300)
-      ? resolve(JSON.parse(x.responseText))
-      : reject(new Error(`${t('ატვირთვა ვერ მოხერხდა')} (HTTP ${x.status}) ${x.responseText.slice(0, 200)}`));
-    x.onerror = () => reject(new Error(t('ქსელის შეცდომა ატვირთვისას')));
-    x.send(file);
-  });
+const msg = (ka,en) => document.documentElement.lang === 'en' ? en : ka;
+const chunkSize = 1024 * 1024;
+async function videoDB(path, value) {
+  const read = value === undefined;
+  const url = authorized(FIREBASE + '/videoQueue/' + path + '.json');
+  const r = await fetch(url + (read ? '' : '&print=silent'), read ?
+    {cache:'no-store'} : {method:'PUT', body:JSON.stringify(value)});
+  if (!r.ok) throw Error('HTTP ' + r.status);
+  if (read) return r.json();
 }
-
-$('uploadBtn').addEventListener('click', async () => {
+let busy = false;
+async function showQueue() {
+  if (!session || busy || !$('upload').classList.contains('active')) return;
+  try {
+    const job = await videoDB('job');
+    if (!session || busy || !job) return;
+    const pending = ['writing','queued'].includes(job.state);
+    $('uploadBtn').disabled = pending || !$('file').files.length;
+    const labels = {
+      writing: msg('ვიდეო იტვირთება. შეწყვეტილი ატვირთვა 1 საათში გაუქმდება.','Uploading. Interrupted uploads expire after one hour.'),
+      queued: msg('რიგშია. გამოქვეყნებას შეიძლება რამდენიმე წუთზე მეტი დასჭირდეს.','Queued. Publishing may take several minutes or longer.'),
+      done: msg('ვიდეო გამოქვეყნდა','Video published'),
+      error: msg('ატვირთვა ვერ დასრულდა. სცადე თავიდან.','Upload failed. Please retry.')
+    };
+    if (job.state === 'done' && !$('current').dataset[job.state]) {
+      $('current').dataset.done = '1';
+      loadCurrentVideo();
+    }
+    if (pending) delete $('current').dataset.done;
+    setMsg('queueState', labels[job.state] + ' · ' + new Date(job.at).toLocaleString(), pending?'':job.state==='done'?'ok':'err');
+  } catch { setMsg('queueState',msg('რიგი ვერ შემოწმდა','Cannot check queue'),'err'); }
+}
+const queueState = document.createElement('div');
+queueState.id = 'queueState';
+$('upMsg').after(queueState);
+document.querySelector('[data-tab="upload"]').addEventListener('click',showQueue);
+setInterval(showQueue,15000);
+$('uploadBtn').onclick = async () => {
   const file = $('file').files[0];
-  const token = store.get();
-  if (!file) return;
-  if (!token) { setMsg('upMsg', t('ჯერ ჩასვით GitHub Token „პარამეტრებში“'), 'err'); return; }
-  if (!/\.mp4$/i.test(file.name)) { setMsg('upMsg', t('აირჩიეთ .mp4 ფაილი'), 'err'); return; }
-
-  const btn = $('uploadBtn');
-  const bar = $('prog'); const fill = bar.firstElementChild;
-  btn.disabled = true; bar.style.display = 'block'; fill.style.width = '0';
-  const TEMP = 'video.mp4.uploading';
+  if (!session || !file || busy) return;
+  if (!/\.mp4$/i.test(file.name) || file.size < 12 || file.size > 200*chunkSize ||
+      await file.slice(4,8).text() !== 'ftyp') {
+    return setMsg('upMsg',msg('აირჩიე MP4, მაქსიმუმ 200 MB','Choose an MP4 up to 200 MB'),'err');
+  }
+  const job = {id:Array.from(crypto.getRandomValues(new Uint8Array(18)), b=>b.toString(16).padStart(2,'0')).join(''),uid:session.uid,size:file.size,state:'writing',at:{'.sv':'timestamp'}};
+  busy = true;
+  $('uploadBtn').disabled = $('file').disabled = true;
+  const bar = $('prog');
+  bar.style.display = 'block';
+  bar.firstElementChild.style.width = '0';
+  setMsg('upMsg',t('ატვირთვა…'));
   try {
-    setMsg('upMsg', t('Release-ის მოძებნა…'));
-    const rel = await latestRelease();
-
-    // წინა წარუმატებელი ატვირთვის ნარჩენი
-    for (const a of rel.assets || []) {
-      if (a.name === TEMP) await gh(`/releases/assets/${a.id}`, { method: 'DELETE' });
+    await videoDB('job', job);
+    queueState.textContent = '';
+    for (let i=0; i*chunkSize<file.size; i++) {
+      const data = await new Promise((resolve,reject)=>{
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(',')[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(file.slice(i*chunkSize,(i+1)*chunkSize));
+      });
+      await videoDB('parts/'+job.id+'/'+i,data);
+      bar.firstElementChild.style.width = Math.min(100,(i+1)*chunkSize/file.size*100)+'%';
     }
-
-    // 1) ახალი ფაილი დროებითი სახელით (მოწყობილობები მას ჯერ ვერ დაინახავენ)
-    setMsg('upMsg', `${t('ატვირთვა…')} (${(file.size / 1048576).toFixed(1)} MB)`);
-    const uploadUrl = `https://uploads.github.com/repos/${REPO}/releases/${rel.id}/assets?name=${encodeURIComponent(TEMP)}`;
-    const asset = await uploadWithProgress(uploadUrl, file, token, (p) => {
-      fill.style.width = `${Math.round(p * 100)}%`;
-      setMsg('upMsg', `${t('ატვირთვა…')} ${Math.round(p * 100)}%`);
-    });
-
-    // 2) ძველი video.mp4-ის წაშლა  3) ახლის გადარქმევა video.mp4-ად
-    setMsg('upMsg', t('ძველი ვიდეოს ჩანაცვლება…'));
-    for (const a of rel.assets || []) {
-      if (a.name.toLowerCase() === 'video.mp4') {
-        const d = await gh(`/releases/assets/${a.id}`, { method: 'DELETE' });
-        if (!d.ok && d.status !== 404) throw new Error(`${t('ძველი ვიდეოს წაშლა ვერ მოხერხდა')} (HTTP ${d.status})`);
-      }
-    }
-    const p = await gh(`/releases/assets/${asset.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: 'video.mp4' })
-    });
-    if (!p.ok) throw new Error(`${t('გადარქმევა ვერ მოხერხდა')} (HTTP ${p.status})`);
-
-    fill.style.width = '100%';
-    setMsg('upMsg', t('✓ ვიდეო ჩანაცვლდა. მოწყობილობები 10 წუთში გადაერთვებიან.'), 'ok');
+    await videoDB('job',{...job,state:'queued'});
     $('file').value = '';
-    loadCurrentVideo();
-  } catch (e) {
-    setMsg('upMsg', e.message, 'err');
+    setMsg('upMsg','');
+  } catch {
+    setMsg('upMsg',msg('ატვირთვა ვერ დადასტურდა. შეამოწმე კავშირი და რიგი.','Upload unconfirmed. Check network and queue.'),'err');
   } finally {
-    btn.disabled = !$('file').files.length;
+    busy = false;
+    $('file').disabled = false;
+    bar.style.display = 'none';
+    $('uploadBtn').disabled = !$('file').files.length;
+    showQueue();
   }
-});
-
-// ---------- პარამეტრები ----------
-$('token').addEventListener('focus', () => { if ($('token').value.startsWith('•')) $('token').value = ''; });
-
-$('saveToken').addEventListener('click', async () => {
-  const v = $('token').value.trim();
-  if (!v || v.startsWith('•')) { setMsg('tokMsg', t('ჩასვით Token'), 'err'); return; }
-  store.set(v);
-  setMsg('tokMsg', t('შემოწმება…'));
-  try {
-    const r = await gh('');
-    if (r.status === 401) throw new Error(t('Token არასწორია'));
-    if (!r.ok) throw new Error(`${t('რეპოზე წვდომა არ არის')} (HTTP ${r.status})`);
-    const repo = await r.json();
-    if (repo.permissions && !repo.permissions.push) throw new Error(t('Token-ს ჩაწერის უფლება არ აქვს (Contents: Read and write)'));
-    $('token').value = '••••••••••••';
-    setMsg('tokMsg', t('✓ Token შენახულია და მუშაობს'), 'ok');
-  } catch (e) {
-    setMsg('tokMsg', e.message, 'err');
-  }
-});
-
-$('clearToken').addEventListener('click', () => {
-  store.set(''); $('token').value = ''; setMsg('tokMsg', t('Token წაიშალა'));
-});
+};
 
 // The editor lives outside the heartbeat list so a refresh cannot discard edits.
 const scheduleUrl = key => FIREBASE + '/schedules/' + encodeURIComponent(key) + '.json';
@@ -339,23 +303,27 @@ function openEditor(ids, title, bulk, play = false) {
   $('hoursMsg').textContent = bulk ? '' : t('იტვირთება…');
   $('saveHours').textContent = bulk ? t('გამოყენება (') + ids.length + ')' : t('შენახვა');
   if (play) {
-    $('scope').textContent = t('ბრძანება მოქმედებს 15 წუთი, ძილის დროსაც. ოფლაინ მოწყობილობა ამ პერიოდში კავშირის აღდგენისას მიიღებს მას. საჭიროა განახლებული კიოსკი.');
-    $('saveHours').textContent = t('▶ რეკლამის გაშვება');
+    $('scope').textContent = play === 'stop' ? t('შეჩერდება შემდეგ გეგმურ გაღვიძებამდე ან ხელით გაშვებამდე. საჭიროა კიოსკი 1.0.12 ან ახალი.') : t('ძილის დროს გაშვება მოქმედებს 15 წუთამდე. გეგმურ დაძინებას არ გადასწევს განახლებულ კიოსკზე.');
+    $('confirmation').textContent = t('ვადასტურებ ბრძანებას ჯგუფისთვის') + ' ('+ids.length+')';
+    $('saveHours').textContent = play === 'stop' ? t('■ შეჩერება') : t('▶ რეკლამის გაშვება');
     $('saveHours').disabled = false;
     $('hoursMsg').textContent = '';
   }
   $('editor').scrollIntoView({ block: 'center' });
   return target;
 }
-$('groupHours').onclick = () => {
+function groupEditor(mode = false) {
   const ids = filteredDevices().map(d => d.key);
-  if (ids.length) openEditor(ids, ($('platform').value || t('ყველა მოწყობილობა')) + ' · ' + ids.length, true);
-};
+  if (ids.length) openEditor(ids, ($('platform').value || t('ყველა მოწყობილობა')) + ' · ' + ids.length, true, mode);
+}
+$('groupHours').onclick = () => groupEditor();
+$('groupPlay').onclick = () => groupEditor('play');
+$('groupStop').onclick = () => groupEditor('stop');
 $('list').addEventListener('click', async event => {
   const key = event.target.dataset.id;
   if (!key || !Object.prototype.hasOwnProperty.call(devices, key)) return;
-  if (event.target.classList.contains('sendPlay')) {
-    openEditor([key], devices[key].name || key, false, true);
+  if (event.target.matches('.sendPlay,.sendStop')) {
+    openEditor([key], devices[key].name || key, false, event.target.matches('.sendStop') ? 'stop' : 'play');
     return;
   }
   const target = openEditor([key], devices[key].name || key, false);
@@ -384,16 +352,18 @@ $('editor').onsubmit = async event => {
     if (!session) return;
     if (selected !== target) return;
     const hours = { wake, sleep };
-    const endpoint = play ? FIREBASE + '/playRequests/' + encodeURIComponent(ids[0]) + '.json'
-      : bulk ? FIREBASE + '/schedules.json' : scheduleUrl(ids[0]);
-    const payload = play ? { '.sv': 'timestamp' } : bulk ? Object.fromEntries(ids.map(id => [id, hours])) : hours;
+    const base = FIREBASE + (play ? '/playRequests' : '/schedules');
+    const endpoint = base + (bulk ? '' : '/' + encodeURIComponent(ids[0])) + '.json';
+    const stamp = { '.sv': 'timestamp' };
+    const value = play === 'stop' ? {stop:stamp} : play ? stamp : hours;
+    const payload = bulk ? Object.fromEntries(ids.map(id => [id, value])) : value;
     const res = await fetch(authorized(endpoint), {
       method: bulk ? 'PATCH' : 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
     });
     if (!res.ok) throw Error(t('შენახვა ვერ მოხერხდა · HTTP ') + res.status);
     if (selected === target) {
       $('confirmGroup').checked = false;
-      $('hoursMsg').textContent = play ? t('ბრძანება გაიგზავნა · გაშვება შეამოწმეთ მოწყობილობის სტატუსში.') : t('შენახულია · ') + ids.length + t(' მოწყობილობა · ') + wake + ' – ' + sleep;
+      $('hoursMsg').textContent = play ? t('ბრძანება გაიგზავნა · შეამოწმე მოწყობილობის სტატუსი.') : t('შენახულია · ') + ids.length + t(' მოწყობილობა · ') + wake + ' – ' + sleep;
     }
   } catch (e) {
     if (selected === target) $('hoursMsg').textContent = e.message;
@@ -401,7 +371,7 @@ $('editor').onsubmit = async event => {
 };
 
 const localVersion = window.AdminNative ? window.AdminNative.version() : new URLSearchParams(location.search).get('version');
-$('version').textContent = 'AltaKiosk Admin · v' + (localVersion || 'dev');
+$('version').textContent = 'SmartClick Admin · v' + (localVersion || 'dev');
 async function checkAdminUpdate() {
   const android = !!window.AdminNative;
   const local = localVersion;
@@ -413,7 +383,7 @@ async function checkAdminUpdate() {
   if (!/^\d+\.\d+\.\d+$/.test(remote)) throw Error('Invalid version');
   const delta = remote.split('.').map((n, i) => Number(n) - Number(local.split('.')[i])).find(n => n);
   if (!(delta > 0)) return;
-  $('download').href = base + (android ? 'AltaKiosk-Admin.apk' : 'AltaKiosk-Admin-Setup.exe');
+  $('download').href = base + (android ? 'SmartClick-Admin.apk' : 'SmartClick-Admin-Setup.exe');
   $('download').textContent = t('ხელმისაწვდომია ახალი ვერსია · ') + remote + t(' · ჩამოტვირთვა');
   $('upgrade').hidden = false;
   return true;

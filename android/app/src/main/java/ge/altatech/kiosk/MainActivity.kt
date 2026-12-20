@@ -173,9 +173,9 @@ class MainActivity : AppCompatActivity() {
         heartbeatJob = lifecycleScope.launch {
             var ticks = 0
             while (true) {
-                delay(30_000)
+                delay(1_000)
                 applySchedule()                         // 22:00 / 10:00 — სარეზერვო შემოწმება
-                if (++ticks % 3 == 0 && KioskAccessibilityService.instance == null) Heartbeat.send(this@MainActivity)
+                if (++ticks % 90 == 0 && KioskAccessibilityService.instance == null) Heartbeat.send(this@MainActivity)
             }
         }
     }
@@ -229,7 +229,7 @@ class MainActivity : AppCompatActivity() {
             playWhenReady = !night
             addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
-                    Log.e("AltaKiosk", "player error", error)
+                    Log.e("SmartClick", "player error", error)
                     status.visibility = View.VISIBLE
                     playerView.postDelayed({ currentFile?.let { f -> currentFile = null; play(f) } }, 3000)
                 }
@@ -239,7 +239,7 @@ class MainActivity : AppCompatActivity() {
                     if (isPlaying && visible) {
                         status.visibility = View.GONE
                         runCatching { androidx.core.content.ContextCompat.startForegroundService(this@MainActivity, service) }
-                            .onFailure { Log.w("AltaKiosk", "Playback service", it) }
+                            .onFailure { Log.w("SmartClick", "Playback service", it) }
                     } else stopService(service)
                 }
                 override fun onVolumeChanged(volume: Float) { if (volume != 0f) player?.volume = 0f }
@@ -269,11 +269,11 @@ class MainActivity : AppCompatActivity() {
                     val r = updater.checkOnce()
                     if (r.changed || currentFile == null) play(r.state.file.absolutePath)
                     r.remote.intervalMin?.let { intervalMs = it * 60_000 }
-                    runCatching { checkAppUpdate() }.onFailure { Log.w("AltaKiosk", "OTA", it) }
+                    runCatching { checkAppUpdate() }.onFailure { Log.w("SmartClick", "OTA", it) }
                     intervalMs
                 } catch (e: Exception) {
-                    Log.w("AltaKiosk", "update failed: ${e.message}")
-                    runCatching { checkAppUpdate() }.onFailure { Log.w("AltaKiosk", "OTA", it) }
+                    Log.w("SmartClick", "update failed: ${e.message}")
+                    runCatching { checkAppUpdate() }.onFailure { Log.w("SmartClick", "OTA", it) }
                     if (currentFile == null) 30_000L else intervalMs
                 }
                 delay(wait)
@@ -395,7 +395,7 @@ class MainActivity : AppCompatActivity() {
         if (downloading) return
         if (BuildConfig.BUILD_TYPE == "lite") {
             runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.apkUrl))) }
-                .onFailure { updateText.text = "გახსენით AltaKiosk Lite-ის ბმული ბრაუზერში" }
+                .onFailure { updateText.text = "გახსენით SmartClick Lite-ის ბმული ბრაუზერში" }
             return
         }
         if (!AppUpdate.canInstall(this)) {
@@ -452,7 +452,7 @@ class MainActivity : AppCompatActivity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) svc.disableSelf() // ფონური სერვისის გამორთვა
         }
         updateJob?.cancel()
-        Toast.makeText(this, "კიოსკი გაითიშა. ჩასართავად გახსენით AltaKiosk.", Toast.LENGTH_LONG).show()
+        Toast.makeText(this, "კიოსკი გაითიშა. ჩასართავად გახსენით SmartClick.", Toast.LENGTH_LONG).show()
         finishAndRemoveTask()
     }
 }

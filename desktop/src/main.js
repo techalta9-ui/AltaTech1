@@ -1,6 +1,9 @@
-// AltaKiosk — Electron მთავარი პროცესი (Windows / Linux)
+// SmartClick — Electron მთავარი პროცესი (Windows / Linux)
 const { app, BrowserWindow, globalShortcut, powerSaveBlocker, powerMonitor, ipcMain, screen } = require('electron');
 const path = require('path');
+// Keep existing device identity, sessions and cached content after the rename.
+const legacyData = path.join(app.getPath('appData'), 'AltaKiosk');
+if (require('fs').existsSync(legacyData)) app.setPath('userData', legacyData);
 const fs = require('fs');
 const { spawn } = require('child_process');
 const { pathToFileURL } = require('url');
@@ -276,7 +279,7 @@ function setupAutostart() {
       fs.mkdirSync(dir, { recursive: true });
       const exe = process.env.APPIMAGE || process.execPath;
       fs.writeFileSync(path.join(dir, 'altakiosk.desktop'),
-        `[Desktop Entry]\nType=Application\nName=AltaKiosk\nExec="${exe}"\nX-GNOME-Autostart-enabled=true\nX-GNOME-Autostart-Delay=3\nNoDisplay=false\n`);
+        `[Desktop Entry]\nType=Application\nName=SmartClick\nExec="${exe}"\nX-GNOME-Autostart-enabled=true\nX-GNOME-Autostart-Delay=3\nNoDisplay=false\n`);
     } catch (e) { console.error('autostart', e); }
   }
 }
