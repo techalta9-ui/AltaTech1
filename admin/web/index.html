@@ -52,6 +52,10 @@
     .empty { color: var(--muted); text-align: center; padding: 30px 0; }
     .hint { color: var(--muted); font-size: 13px; }
     .file { margin-top: 8px; }
+  select, input[type=time], input[type=email], .editHours { padding: 9px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; color-scheme: dark }
+    #editor, #upgrade { margin: 12px 0; padding: 14px; border: 1px solid var(--accent); border-radius: 12px }
+    #editor input, #editor button { margin: 5px 0 }
+    #upgrade a { color: var(--accent) }
   </style>
 </head>
 <body>
@@ -65,13 +69,31 @@
     <button data-tab="settings">პარამეტრები</button>
   </nav>
   <main>
+    <div id="upgrade" hidden><a id="download">ხელმისაწვდომია ახალი ვერსია</a></div>
     <section id="devices" class="active">
       <div class="summary">
         <div class="stat"><b id="sOnline">0</b><small>Online</small></div>
         <div class="stat"><b id="sOffline">0</b><small>Offline</small></div>
         <div class="stat"><b id="sPlaying">0</b><small>რეკლამა ეშვება</small></div>
       </div>
-      <div id="list" class="list"><div class="empty">იტვირთება…</div></div>
+      <label>პლატფორმა <select id="platform">
+        <option value="">ყველა</option><option value="Android">Android · ტელეფონი / პლანშეტი</option>
+        <option>Android TV Box</option><option>Windows</option><option>Linux</option>
+      </select></label>
+      <form id="editor" hidden>
+        <strong id="target"></strong> · თბილისი<br>
+        <label>გაღვიძება <input type="time" id="wake" required></label>
+        <label>ძილი <input type="time" id="sleep" required></label>
+        <details id="login" open><summary>Firebase Admin</summary>
+          <input type="text" id="apiKey" placeholder="Firebase Web API Key" autocomplete="off">
+          <input type="email" id="email" placeholder="Email" autocomplete="username">
+          <input type="password" id="pass" placeholder="პაროლი" autocomplete="current-password">
+        </details>
+        <button id="saveHours" type="submit">შენახვა</button>
+        <button type="button" id="closeHours">დახურვა</button>
+        <div id="hoursMsg" role="status"></div>
+      </form>
+      <div id="list" style="margin-top:12px" class="list"><div class="empty">იტვირთება…</div></div>
     </section>
 
     <section id="upload">

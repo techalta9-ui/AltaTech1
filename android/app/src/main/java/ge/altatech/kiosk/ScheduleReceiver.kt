@@ -8,22 +8,13 @@ import android.os.PowerManager
 /** 22:00 — დაძინება, 10:00 — გაღვიძება და რეკლამის გაშვება (თბილისის დროით). */
 class ScheduleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val pending = goAsync()
-        Thread {
-            try {
-                Schedule.syncTime(context)
-                when (intent.action) {
-                    Schedule.ACTION_WAKE -> if (Prefs.enabled(context) && !Schedule.isNight(context)) wakeAndPlay(context)
-                    Schedule.ACTION_SLEEP -> MainActivity.current?.let { a -> a.runOnUiThread { a.applySchedule() } }
-                }
-                Schedule.scheduleAlarms(context)   // მომდევნო დღისთვის
-            } finally {
-                pending.finish()
-            }
-        }.start()
+        if (!Prefs.enabled(context)) return
+        Schedule.scheduleAlarms(context)
+        MainActivity.current?.applySchedule()
+        if (!Schedule.isNight(context)) wakeAndPlay(context)
     }
 
-    private fun wakeAndPlay(context: Context) {
+    internal fun wakeAndPlay(context: Context) {
         // ეკრანის გაღვიძება
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         @Suppress("DEPRECATION")

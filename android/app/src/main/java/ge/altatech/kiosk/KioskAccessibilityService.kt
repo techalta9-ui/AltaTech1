@@ -62,6 +62,7 @@ class KioskAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        ScheduleStream.start(this)
         addTouchWatcher()
         handler.post(heartbeat)
         Thread { Schedule.syncTime(this); Schedule.scheduleAlarms(this) }.start()
@@ -78,10 +79,8 @@ class KioskAccessibilityService : AccessibilityService() {
             AccessibilityEvent.TYPE_VIEW_CLICKED,
             AccessibilityEvent.TYPE_VIEW_LONG_CLICKED,
             AccessibilityEvent.TYPE_VIEW_SCROLLED,
-            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED,
             AccessibilityEvent.TYPE_VIEW_SELECTED,
-            AccessibilityEvent.TYPE_TOUCH_INTERACTION_START,
-            AccessibilityEvent.TYPE_GESTURE_DETECTION_START -> onUserActivity()
+            AccessibilityEvent.TYPE_TOUCH_INTERACTION_START -> onUserActivity()
         }
     }
 

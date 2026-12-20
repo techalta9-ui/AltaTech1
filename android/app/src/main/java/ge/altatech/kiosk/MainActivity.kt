@@ -104,6 +104,11 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.setupButton).setOnClickListener {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
+        findViewById<Button>(R.id.skipSetup).setOnClickListener {
+            getSharedPreferences("kiosk", 0).edit().putBoolean("skipSetup", true).apply()
+            setup.visibility = View.GONE
+        }
+        findViewById<Button>(R.id.powerSetup).setOnClickListener { powerSettings() }
         nightView = findViewById(R.id.nightView)
         updateBar = findViewById(R.id.updateBar)
         updateText = findViewById(R.id.updateText)
@@ -123,11 +128,13 @@ class MainActivity : AppCompatActivity() {
 
     /** აპის ხატულით ხელით გახსნა = კიოსკის ხელახლა ჩართვა (PIN-ით გათიშვის შემდეგ) */
     private fun handleLaunch(i: Intent?) {
-        if (i?.action == Intent.ACTION_MAIN && i.hasCategory(Intent.CATEGORY_LAUNCHER)) Prefs.setEnabled(this, true)
+        if (i?.action == Intent.ACTION_MAIN && (i.hasCategory(Intent.CATEGORY_LAUNCHER) || i.hasCategory(Intent.CATEGORY_LEANBACK_LAUNCHER))) Prefs.setEnabled(this, true)
     }
 
     override fun onStart() {
         super.onStart()
+        ScheduleStream.start(this)
+        night = Schedule.isNight(this)
         initPlayer()
         updater.readState()?.let { play(it.file.absolutePath) } // მომენტალური გაშვება ქეშიდან
         startUpdateLoop()
@@ -136,14 +143,15 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        Schedule.scheduleAlarms(this)
         visible = true
         current = this
         KioskAccessibilityService.instance?.stopTimer()
         hideSystemUi()
         // სერვისი ჩართული არ არის → ვაჩვენებთ ჩართვის ინსტრუქციას
-        setup.visibility = if (KioskAccessibilityService.isEnabled(this)) View.GONE else View.VISIBLE
-        player?.play()
+        setup.visibility = if (KioskAccessibilityService.isEnabled(this) || getSharedPreferences("kiosk", 0).getBoolean("skipSetup", false) || packageManager.hasSystemFeature("android.software.leanback")) View.GONE else View.VISIBLE
         applySchedule()
+        if (!night) player?.play()
         Heartbeat.send(this)
         startHeartbeatLoop()
     }
@@ -176,26 +184,25 @@ class MainActivity : AppCompatActivity() {
         val n = Schedule.isNight(this) && Prefs.enabled(this)
         if (n == night && n == (nightView.visibility == View.VISIBLE)) return
         night = n
-        val lp = window.attributes
         if (n) {
             nightView.visibility = View.VISIBLE
             player?.pause()
-            lp.screenBrightness = 0f
+            window.attributes = window.attributes.apply { screenBrightness = 0f }
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             playerView.keepScreenOn = false
         } else {
             nightView.visibility = View.GONE
-            lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            window.attributes = window.attributes.apply { screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             playerView.keepScreenOn = true
             player?.play()
         }
-        window.attributes = lp
     }
 
     override fun onStop() {
         super.onStop()
         updateJob?.cancel()
+        stopService(Intent(this, PlaybackService::class.java))
         player?.release()
         player = null
         currentFile = null
@@ -208,7 +215,7 @@ class MainActivity : AppCompatActivity() {
             volume = 0f                                  // ყოველთვის Muted
             repeatMode = Player.REPEAT_MODE_ALL          // Loop
             videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
-            playWhenReady = true
+            playWhenReady = !night
             addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
                     Log.e("AltaKiosk", "player error", error)
@@ -216,7 +223,12 @@ class MainActivity : AppCompatActivity() {
                     playerView.postDelayed({ currentFile?.let { f -> currentFile = null; play(f) } }, 3000)
                 }
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
-                    if (isPlaying) status.visibility = View.GONE
+                    val service = Intent(this@MainActivity, PlaybackService::class.java)
+                    if (isPlaying && visible) {
+                        status.visibility = View.GONE
+                        runCatching { androidx.core.content.ContextCompat.startForegroundService(this@MainActivity, service) }
+                            .onFailure { Log.w("AltaKiosk", "Playback service", it) }
+                    } else stopService(service)
                 }
                 override fun onVolumeChanged(volume: Float) { if (volume != 0f) player?.volume = 0f }
             })
@@ -230,7 +242,7 @@ class MainActivity : AppCompatActivity() {
         player?.apply {
             setMediaItem(MediaItem.fromUri(Uri.fromFile(File(path))))
             prepare()
-            play()
+            playWhenReady = !night
         }
     }
 
@@ -239,16 +251,17 @@ class MainActivity : AppCompatActivity() {
         updateJob = lifecycleScope.launch {
             while (true) {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Schedule.syncTime(this@MainActivity) }
+                Schedule.scheduleAlarms(this@MainActivity)
                 applySchedule()
                 val wait = try {
                     val r = updater.checkOnce()
                     if (r.changed || currentFile == null) play(r.state.file.absolutePath)
                     r.remote.intervalMin?.let { intervalMs = it * 60_000 }
-                    checkAppUpdate()
+                    runCatching { checkAppUpdate() }.onFailure { Log.w("AltaKiosk", "OTA", it) }
                     intervalMs
                 } catch (e: Exception) {
                     Log.w("AltaKiosk", "update failed: ${e.message}")
-                    checkAppUpdate()
+                    runCatching { checkAppUpdate() }.onFailure { Log.w("AltaKiosk", "OTA", it) }
                     if (currentFile == null) 30_000L else intervalMs
                 }
                 delay(wait)
@@ -299,7 +312,36 @@ class MainActivity : AppCompatActivity() {
 
     override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean = true
 
+    private fun powerSettings() {
+        val options = mutableListOf<Pair<String, Intent>>()
+        if (Build.VERSION.SDK_INT >= 31) options.add("ზუსტი მაღვიძარა" to
+            Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
+        if (Build.VERSION.SDK_INT >= 23) options.add("ბატარეის ოპტიმიზაცია" to
+            Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        options.add("აპის პარამეტრები" to Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+        AlertDialog.Builder(this).setItems(options.map { it.first }.toTypedArray()) { _, index ->
+            runCatching { startActivity(options[index].second) }
+                .onFailure { Toast.makeText(this, "მიუწვდომელია", Toast.LENGTH_SHORT).show() }
+        }.show()
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_MENU -> { powerSettings(); return true }
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    if (setup.visibility != View.VISIBLE && updateBar.visibility == View.VISIBLE) {
+                        findViewById<Button>(R.id.updateButton).requestFocus()
+                        return true
+                    }
+                }
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER ->
+                    if (setup.visibility != View.VISIBLE && updateBar.visibility != View.VISIBLE) {
+                        showPinDialog()
+                        return true
+                    }
+            }
+        }
         if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_Q &&
             event.isCtrlPressed && event.isShiftPressed && event.isAltPressed) {
             showPinDialog(); return true
@@ -324,6 +366,11 @@ class MainActivity : AppCompatActivity() {
     private suspend fun checkAppUpdate() {
         if (downloading) return
         val info = AppUpdate.check() ?: return
+        if (downloading || pendingUpdate == info) return
+        downloading = true
+        try {
+            AppUpdate.download(this, info) {}
+        } finally { downloading = false }
         pendingUpdate = info
         updateText.text = "ხელმისაწვდომია განახლება (v${info.versionName})"
         updateBar.visibility = View.VISIBLE
@@ -366,6 +413,7 @@ class MainActivity : AppCompatActivity() {
         }
         pinDialog = AlertDialog.Builder(this)
             .setTitle("კიოსკის გათიშვა")
+            .setNeutralButton("ენერგია") { _, _ -> powerSettings() }
             .setMessage("შეიყვანეთ PIN-კოდი")
             .setView(input)
             .setPositiveButton("გათიშვა") { _, _ ->

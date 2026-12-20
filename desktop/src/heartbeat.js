@@ -56,4 +56,4 @@ function startHeartbeat(getStatus) {
   return { sendNow: send };
 }
 
-module.exports = { startHeartbeat };
+module.exports = { startHeartbeat, deviceId };

@@ -8,6 +8,22 @@
       }
     },
     ".read": false,
-    ".write": false
+    ".write": false,
+    "schedules": {
+      "$id": {
+        ".read": true,
+        ".write": "auth != null && root.child('scheduleAdmins').child(auth.uid).val() === true",
+        ".validate": "newData.hasChildren(['wake','sleep']) && newData.child('wake').val() !== newData.child('sleep').val()",
+        "wake": {
+          ".validate": "newData.isString() && newData.val().matches(/^([01][0-9]|2[0-3]):[0-5][0-9]$/)"
+        },
+        "sleep": {
+          ".validate": "newData.isString() && newData.val().matches(/^([01][0-9]|2[0-3]):[0-5][0-9]$/)"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
   }
 }

@@ -28,6 +28,7 @@ class AdminActivity : AppCompatActivity() {
     /** Token ინახება მხოლოდ ამ ტელეფონზე (SharedPreferences, აპის პირად საცავში). */
     inner class NativeBridge {
         private val prefs = getSharedPreferences("admin", Context.MODE_PRIVATE)
+        @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
         @JavascriptInterface fun getToken(): String = prefs.getString("gh_token", "") ?: ""
         @JavascriptInterface fun setToken(v: String) { prefs.edit().putString("gh_token", v).apply() }
     }
@@ -53,7 +54,7 @@ class AdminActivity : AppCompatActivity() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url
                 if (url.scheme == "file") return false
-                startActivity(Intent(Intent.ACTION_VIEW, url))   // გარე ბმულები — ბრაუზერში
+                if (url.scheme == "https") runCatching { startActivity(Intent(Intent.ACTION_VIEW, url)) }   // გარე ბმულები — ბრაუზერში
                 return true
             }
         }

@@ -18,8 +18,8 @@ import java.util.Locale
  *   10:00 — ეკრანი იღვიძებს და რეკლამა ეშვება
  */
 object Schedule {
-    const val SLEEP_HOUR = 22
-    const val WAKE_HOUR = 10
+    private fun wake(c: Context) = c.getSharedPreferences("kiosk", 0).getInt("wake", 600)
+    private fun sleep(c: Context) = c.getSharedPreferences("kiosk", 0).getInt("sleep", 1320)
     private const val TBILISI_OFFSET_MS = 4 * 3_600_000L
     private const val DAY_MS = 24 * 3_600_000L
 
@@ -63,15 +63,16 @@ object Schedule {
     }
 
     fun isNight(context: Context): Boolean {
-        val h = tbilisiMsOfDay(context) / 3_600_000L
-        return h >= SLEEP_HOUR || h < WAKE_HOUR
+        val t = (tbilisiMsOfDay(context) / 60000).toInt()
+        val w = wake(context)
+        val s = sleep(context)
+        return if (w < s) t !in w until s else t in s until w
     }
 
-    /** რამდენი ms დარჩა თბილისის დროით მომდევნო hour:00-მდე. */
-    fun msUntil(context: Context, hour: Int): Long {
-        val target = hour * 3_600_000L
+    private fun msUntil(context: Context, minute: Int): Long {
+        val target = minute * 60000L
         var d = target - tbilisiMsOfDay(context)
-        if (d <= 1_000) d += DAY_MS
+        if (d <= 0) d += DAY_MS
         return d
     }
 
@@ -89,8 +90,8 @@ object Schedule {
     /** ორივე მაღვიძარას დაყენება. ELAPSED_REALTIME — მოწყობილობის (შესაძლოა არეული) საათისგან დამოუკიდებლად. */
     fun scheduleAlarms(context: Context) {
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        set(am, msUntil(context, SLEEP_HOUR), pi(context, ACTION_SLEEP, 2201))
-        set(am, msUntil(context, WAKE_HOUR), pi(context, ACTION_WAKE, 1001))
+        set(am, msUntil(context, sleep(context)), pi(context, ACTION_SLEEP, 2201))
+        set(am, msUntil(context, wake(context)), pi(context, ACTION_WAKE, 1001))
     }
 
     private fun set(am: AlarmManager, delayMs: Long, p: PendingIntent) {

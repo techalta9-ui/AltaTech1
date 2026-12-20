@@ -45,7 +45,8 @@ function esc(s) {
 }
 
 function render() {
-  const arr = Object.entries(devices || {}).map(([key, d]) => ({ key, ...(d || {}) }));
+  const arr = Object.entries(devices || {}).map(([key, d]) => ({ ...(d || {}), key }))
+    .filter(d => !$('platform').value || d.platform === $('platform').value);
   arr.forEach((d) => { d.isOnline = d.online !== false && Date.now() - (d.lastSeen || 0) < OFFLINE_AFTER_MS; });
   arr.sort((a, b) => (b.isOnline - a.isOnline) || String(a.name).localeCompare(String(b.name)));
 
@@ -65,6 +66,7 @@ function render() {
       <div class="meta">
         ${d.isOnline ? 'Online' : 'Offline'} · ბოლო აქტივობა: ${ago(d.lastSeen)}
         ${d.video ? ` · ${esc(d.video)}` : ''}${d.appVersion ? ` · v${esc(d.appVersion)}` : ''}
+        <button class="editHours" data-id="${esc(d.key)}">განრიგი</button>
         ${d.isOnline ? '' : ` · <button class="del" data-key="${esc(d.key)}">სიიდან წაშლა</button>`}
       </div>
     </div>`).join('');
@@ -240,3 +242,90 @@ $('saveToken').addEventListener('click', async () => {
 $('clearToken').addEventListener('click', () => {
   store.set(''); $('token').value = ''; setMsg('tokMsg', 'Token წაიშალა');
 });
+
+// The editor lives outside the heartbeat list so a refresh cannot discard edits.
+let selected = '', session = null;
+const scheduleUrl = key => FIREBASE + '/schedules/' + encodeURIComponent(key) + '.json';
+function closeHours() {
+  selected = '';
+  $('pass').value = '';
+  $('editor').hidden = true;
+}
+$('platform').onchange = () => { closeHours(); render(); };
+$('closeHours').onclick = closeHours;
+$('list').addEventListener('click', async event => {
+  const key = event.target.dataset.id;
+  if (!key || !Object.prototype.hasOwnProperty.call(devices, key)) return;
+  selected = key;
+  $('target').textContent = devices[key].name || key;
+  $('editor').hidden = false;
+  $('saveHours').disabled = true;
+  $('login').open = !session || Date.now() >= session.until;
+  $('hoursMsg').textContent = 'იტვირთება…';
+  $('editor').scrollIntoView({ block: 'center' });
+  try {
+    const response = await fetch(scheduleUrl(key), { cache: 'no-store' });
+    if (!response.ok) throw Error('Firebase Rules · HTTP ' + response.status);
+    const data = await response.json();
+    if (selected !== key) return;
+    $('wake').value = data?.wake || '10:00';
+    $('sleep').value = data?.sleep || '22:00';
+    $('saveHours').disabled = false;
+    $('hoursMsg').textContent = '';
+  } catch (e) { if (selected === key) $('hoursMsg').textContent = e.message; }
+});
+async function authenticate() {
+  if (session && Date.now() < session.until && !$('pass').value) return session.token;
+  const key = $('apiKey').value.trim();
+  const password = $('pass').value;
+  $('pass').value = '';
+  if (!key || !password) throw Error('შეიყვანეთ Firebase Admin-ის მონაცემები');
+  const res = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + encodeURIComponent(key), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: $('email').value.trim(), password, returnSecureToken: true })
+  });
+  if (!res.ok) throw Error('Firebase ავტორიზაცია ვერ მოხერხდა');
+  const info = await res.json();
+  session = { token: info.idToken, until: Date.now() + 1000 * (Number(info.expiresIn) - 60) };
+  return session.token;
+}
+$('editor').onsubmit = async event => {
+  event.preventDefault();
+  const key = selected;
+  const wake = $('wake').value, sleep = $('sleep').value;
+  if (!key || wake === sleep) { $('hoursMsg').textContent = 'აირჩიეთ განსხვავებული დროები'; return; }
+  $('saveHours').disabled = true;
+  try {
+    const token = await authenticate();
+    if (selected !== key) return;
+    const res = await fetch(scheduleUrl(key) + '?auth=' + encodeURIComponent(token), {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ wake, sleep })
+    });
+    if (!res.ok) throw Error('შენახვა ვერ მოხერხდა · HTTP ' + res.status);
+    if (selected === key) {
+      $('login').open = false;
+      $('hoursMsg').textContent = 'შენახულია · ' + wake + ' – ' + sleep;
+    }
+  } catch (e) {
+    session = null;
+    if (selected === key) { $('login').open = true; $('hoursMsg').textContent = e.message; }
+  } finally { if (selected === key) $('saveHours').disabled = false; }
+};
+
+async function checkAdminUpdate() {
+  const android = !!window.AdminNative;
+  const local = android ? window.AdminNative.version() : new URLSearchParams(location.search).get('version');
+  if (!/^\d+\.\d+\.\d+$/.test(local)) return;
+  const base = 'https://github.com/' + REPO + '/releases/download/app-latest/';
+  const res = await fetch(base + 'admin-version.json?t=' + Date.now(), { cache: 'no-store' });
+  if (!res.ok) return;
+  const remote = (await res.json()).version;
+  if (!/^\d+\.\d+\.\d+$/.test(remote)) return;
+  const delta = remote.split('.').map((n, i) => Number(n) - Number(local.split('.')[i])).find(n => n);
+  if (!(delta > 0)) return;
+  $('download').href = base + (android ? 'AltaKiosk-Admin.apk' : 'AltaKiosk-Admin-Setup.exe');
+  $('download').textContent = 'ხელმისაწვდომია ახალი ვერსია · ' + remote + ' · ჩამოტვირთვა';
+  $('upgrade').hidden = false;
+}
+checkAdminUpdate().catch(() => {});
+setInterval(() => checkAdminUpdate().catch(() => {}), 3600000);

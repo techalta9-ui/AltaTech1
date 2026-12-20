@@ -1,6 +1,6 @@
 // აპლიკაციის ჩუმი ონლაინ განახლება (electron-updater).
 // წყარო: GitHub Release "app-latest" (prerelease — რომ ვიდეოს "Latest" Release-ს არ შეეხოს).
-// Windows (.exe / NSIS) და Linux (.AppImage). .deb-ით დაყენებული ვერსია ავტომატურად არ ახლდება.
+// Windows (.exe / NSIS) და Linux (.AppImage). DebUpdater may require system approval.
 const { app } = require('electron');
 
 let started = false;
@@ -12,7 +12,6 @@ let started = false;
  */
 function startAppUpdates({ beforeInstall, log = () => {} }) {
   if (started || !app.isPackaged) return;
-  if (process.platform === 'linux' && !process.env.APPIMAGE) return; // .deb — არ ახლდება
   started = true;
 
   let autoUpdater;

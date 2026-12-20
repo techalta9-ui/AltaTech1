@@ -20,7 +20,7 @@ import java.net.URL
 object AppUpdate {
     private const val BASE = "https://github.com/techalta9-ui/AltaTech1/releases/download/app-latest"
 
-    data class Info(val versionCode: Int, val versionName: String, val apkUrl: String)
+    data class Info(val versionCode: Int, val versionName: String, val apkUrl: String, val digest: String)
 
     private fun open(url: String): HttpURLConnection {
         var cur = URL(url)
@@ -30,7 +30,7 @@ object AppUpdate {
                 instanceFollowRedirects = false; useCaches = false
             }
             if (c.responseCode in 300..399) {
-                cur = URL(cur, c.getHeaderField("Location")); c.disconnect()
+                cur = URL(cur, c.getHeaderField("Location")); c.disconnect(); require(cur.protocol == "https")
             } else return c
         }
         throw IllegalStateException("too many redirects")
@@ -45,7 +45,9 @@ object AppUpdate {
                 val j = JSONObject(c.inputStream.bufferedReader().readText())
                 val code = j.optInt("versionCode", 0)
                 if (code <= BuildConfig.VERSION_CODE) return@withContext null
-                Info(code, j.optString("versionName", code.toString()), "$BASE/${j.optString("apk", "AltaKiosk.apk")}")
+                val digest = j.optString("sha256")
+                if (!Regex("[a-f0-9]{64}").matches(digest)) return@withContext null
+                Info(code, j.optString("versionName", code.toString()), "$BASE/AltaKiosk.apk", digest)
             } finally { c.disconnect() }
         } catch (_: Exception) { null }
     }
@@ -53,12 +55,27 @@ object AppUpdate {
     /** APK-ის ჩამოტვირთვა (პროგრესით 0..1). */
     suspend fun download(context: Context, info: Info, onProgress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
-        dir.listFiles()?.forEach { it.delete() }
+
         val target = File(dir, "AltaKiosk-${info.versionCode}.apk")
+        fun verified(): Boolean {
+            if (!target.isFile) return false
+            val hash = java.security.MessageDigest.getInstance("SHA-256")
+            target.inputStream().use { stream ->
+                val buf = ByteArray(65536)
+                while (true) {
+                    val n = stream.read(buf)
+                    if (n < 0) break
+                    hash.update(buf, 0, n)
+                }
+            }
+            return hash.digest().joinToString("") { "%02x".format(it) } == info.digest
+        }
+        if (verified()) return@withContext target
+        dir.listFiles()?.forEach { it.delete() }
         val c = open(info.apkUrl)
         try {
             if (c.responseCode != 200) throw IllegalStateException("HTTP ${c.responseCode}")
-            val total = c.contentLengthLong
+            val total = c.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
             var done = 0L
             var lastPct = -1
             c.inputStream.use { input ->
@@ -74,6 +91,7 @@ object AppUpdate {
             }
             if (total > 0 && target.length() != total) throw IllegalStateException("incomplete download")
         } finally { c.disconnect() }
+        if (!verified()) { target.delete(); error("APK checksum mismatch") }
         target
     }
 

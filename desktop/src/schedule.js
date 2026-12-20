@@ -1,77 +1,93 @@
-// სამუშაო გრაფიკი: 22:00-ზე (საქართველოს დროით, Asia/Tbilisi = UTC+4) კომპიუტერის სრული გათიშვა.
-// დრო მოწყობილობის საათიდან არ აიღება — სერვერის HTTP `Date` ჰედერით ვასწორებთ.
-// გათიშვა ხდება მხოლოდ მაშინ, როცა აპი 22:00-ის გადაკვეთას "ხედავს" (მუშაობდა 22:00-მდე):
-// თუ კომპიუტერს 22:00-ის შემდეგ ხელით ჩართავენ, ის მაშინვე აღარ გაითიშება.
-const { net } = require('electron');
+const fs = require('fs');
+const path = require('path');
 const { execFile } = require('child_process');
+const defaults = { wake: '10:00', sleep: '22:00' };
+const clock = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+function valid(s) {
+  return s && clock.test(s.wake) && clock.test(s.sleep) && s.sleep !== s.wake;
+}
+function asleep({ wake, sleep }, utc = Date.now()) {
+  const t = new Date(utc + 14400000).toISOString().slice(11, 16);
+  return wake < sleep ? t < wake || t >= sleep : t >= sleep && t < wake;
+}
 
-const TBILISI_OFFSET_MS = 4 * 3_600_000;
-const DAY_MS = 24 * 3_600_000;
-
-let offsetMs = 0;              // სერვერის დრო − მოწყობილობის დრო
-let anchor = null;             // { server, mono } — მოწყობილობის საათის ცვლილებისგან დამოუკიდებლად
-
-async function syncTime() {
+function startSchedule(onChange) {
+  const { app, powerMonitor, net } = require('electron');
+  const { deviceId } = require('./heartbeat');
+  const url = require('./config').FIREBASE_URL + '/schedules/' + encodeURIComponent(deviceId()) + '.json';
+  const file = path.join(app.getPath('userData'), 'schedule.json');
+  let hours = defaults, last, registered, pending = false;
   try {
-    const t0 = performance.now();
-    const res = await net.fetch('https://github.com/', { method: 'HEAD', redirect: 'manual', cache: 'no-store' });
-    const t1 = performance.now();
-    const d = Date.parse(res.headers.get('date'));
-    if (!Number.isFinite(d)) return;
-    const server = d + (t1 - t0) / 2;
-    anchor = { server, mono: t1 };
-    offsetMs = server - Date.now();
-  } catch (_) { /* ინტერნეტი არ არის — ბოლო ცნობილი */ }
-}
-
-function nowUtc() {
-  if (anchor) return anchor.server + (performance.now() - anchor.mono);
-  return Date.now() + offsetMs;
-}
-
-/** ms შუაღამიდან, თბილისის დროით */
-function tbilisiMsOfDay(t = nowUtc()) {
-  return (((t + TBILISI_OFFSET_MS) % DAY_MS) + DAY_MS) % DAY_MS;
-}
-
-function shutdownNow() {
-  if (process.platform === 'win32') {
-    execFile('shutdown', ['/s', '/f', '/t', '0'], { windowsHide: true }, () => {});
-  } else {
-    execFile('systemctl', ['poweroff'], (err) => {
-      if (err) execFile('poweroff', [], (err2) => {
-        if (err2) execFile('loginctl', ['poweroff'], () => {});
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (valid(saved)) hours = saved;
+  } catch {}
+  function register() {
+    if (process.platform !== 'win32' || pending || registered === hours.wake) return;
+    const wake = hours.wake;
+    pending = true;
+    const script = path.join(__dirname, 'win', 'wake.ps1').replace('app.asar\\', 'app.asar.unpacked\\');
+    execFile('powershell.exe', ['-NoProfile','-NonInteractive','-File',script,wake,process.execPath],
+      { windowsHide: true, timeout: 30000 }, (error, stdout, stderr) => {
+        pending = false;
+        if (error) console.warn('Wake task', stderr || error.message);
+        else registered = wake;
       });
-    });
   }
-}
-
-/**
- * @param {object} o
- * @param {number} o.hour          — გათიშვის საათი (22)
- * @param {() => void} o.beforeShutdown — კიოსკის ბლოკის მოხსნა, watchdog-ის გაჩერება
- * @param {(m: string) => void} [o.log]
- */
-function startShutdownSchedule({ hour = 22, beforeShutdown, log = () => {} }) {
-  const target = hour * 3_600_000;
-  let prev = null;
-  let done = false;
-
-  syncTime();
-  setInterval(syncTime, 30 * 60_000);
-
-  setInterval(() => {
-    if (done) return;
-    const cur = tbilisiMsOfDay();
-    // გადაკვეთა: წინა შემოწმება < 22:00 <= ახლა (შუაღამეზე გადასვლის გათვალისწინებით)
-    if (prev !== null && prev < target && cur >= target && cur - prev < 10 * 60_000) {
-      done = true;
-      log(`scheduled shutdown at ${hour}:00 (Asia/Tbilisi)`);
-      try { beforeShutdown(); } catch (_) {}
-      setTimeout(shutdownNow, 1500);
+  function tick(force = false) {
+    const next = asleep(hours);
+    if (force || next !== last) onChange(next);
+    last = next;
+  }
+  function apply(value) {
+    if (value === null) value = defaults;
+    if (!valid(value)) return;
+    hours = { wake: value.wake, sleep: value.sleep };
+    try { fs.writeFileSync(file, JSON.stringify(hours)); } catch (e) { console.warn(e.message); }
+    register();
+    tick();
+  }
+  let controller, retry;
+  async function stream() {
+    clearTimeout(retry);
+    controller?.abort();
+    const active = controller = new AbortController();
+    let timer;
+    function reset() {
+      clearTimeout(timer);
+      timer = setTimeout(() => active.abort(), 90000);
     }
-    prev = cur;
-  }, 20_000);
+    try {
+      reset();
+      const res = await net.fetch(url, { headers: { Accept: 'text/event-stream' }, signal: active.signal });
+      if (!res.ok) throw Error('Schedule HTTP ' + res.status);
+      let buffer = '';
+      const decoder = new TextDecoder();
+      const reader = res.body.getReader();
+      while (controller === active) {
+        const { done, value } = await reader.read();
+        if (done || active.signal.aborted) break;
+        reset();
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop();
+        for (const line of lines) {
+          if (!line.startsWith('data:')) continue;
+          const msg = JSON.parse(line.slice(5));
+          if (msg?.path === '/') apply(msg.data);
+        }
+      }
+    } catch (e) { console.warn(e.message); }
+    finally {
+      clearTimeout(timer);
+      active.abort();
+      if (controller === active) retry = setTimeout(stream, 30000);
+    }
+  }
+  tick();
+  register();
+  stream();
+  setInterval(tick, 1000);
+  setInterval(register, 300000);
+  powerMonitor.on('resume', () => { tick(true); stream(); });
 }
-
-module.exports = { startShutdownSchedule, syncTime, nowUtc, tbilisiMsOfDay };
+module.exports = { valid, asleep, startSchedule };

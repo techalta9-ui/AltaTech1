@@ -22,6 +22,4 @@ module.exports = {
   FIREBASE_URL: 'https://altakiosk-8c685-default-rtdb.europe-west1.firebasedatabase.app',
   HEARTBEAT_SECONDS: 90,
 
-  // კომპიუტერის სრული გათიშვა საქართველოს დროით (null — გათიშული)
-  SHUTDOWN_HOUR: 22
 };

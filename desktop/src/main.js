@@ -9,7 +9,7 @@ const updater = require('./updater');
 const combo = require('./combo');
 const { startAppUpdates } = require('./appupdate');
 const { startHeartbeat } = require('./heartbeat');
-const { startShutdownSchedule } = require('./schedule');
+const { startSchedule } = require('./schedule');
 
 const DEV = process.env.KIOSK_DEV === '1';            // npm run dev — ბლოკის გარეშე, სატესტოდ
 const IS_WIN = process.platform === 'win32';
@@ -337,7 +337,7 @@ async function runCheck(manual = false) {
 app.whenReady().then(() => {
   try { fs.rmSync(exitFlagPath(), { force: true }); } catch (_) {}
 
-  powerSaveBlocker.start('prevent-display-sleep');
+  if (DEV) powerSaveBlocker.start('prevent-display-sleep');
   powerMonitor.on('shutdown', allowSystemShutdown);
   const local = updater.readState();
   if (local) currentVideoUrl = `${pathToFileURL(local.file).href}?v=${fs.statSync(local.file).mtimeMs}`;
@@ -357,19 +357,25 @@ app.whenReady().then(() => {
 
   // აპის ონლაინ განახლება + სტატუსი Firebase-ში
   if (!DEV) startAppUpdates({ beforeInstall: prepareForUpdate, log: (m) => console.log('[app-update]', m) });
-  // 22:00 (Asia/Tbilisi) — კომპიუტერის სრული გათიშვა
-  if (!DEV && cfg.SHUTDOWN_HOUR != null) {
-    startShutdownSchedule({ hour: cfg.SHUTDOWN_HOUR, beforeShutdown: prepareForUpdate, log: (m) => console.log('[schedule]', m) });
-  }
+  if (!DEV) startSchedule((sleep) => {
+    sleeping = sleep;
+    if (blocker != null) powerSaveBlocker.stop(blocker);
+    blocker = powerSaveBlocker.start(sleep ? 'prevent-app-suspension' : 'prevent-display-sleep');
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('sleep', sleep);
+    if (!sleep && !allowQuit) bringToFront();
+  });
   startHeartbeat(() => {
     const st = updater.readState();
     let video = null;
     try { if (st) video = decodeURIComponent(new URL(st.videoUrl).pathname.split('/').pop()); } catch (_) {}
-    return { playing: videoPlaying && !!mainWindow && !mainWindow.isDestroyed(), video };
+    return { playing: !sleeping && videoPlaying && !!mainWindow && !mainWindow.isDestroyed(), video };
   });
 });
 
-ipcMain.on('renderer-ready', () => { if (currentVideoUrl) mainWindow?.webContents.send('video', currentVideoUrl); });
+let sleeping = false, blocker;
+ipcMain.on('renderer-ready', () => {
+  mainWindow?.webContents.send('sleep', sleeping);
+  if (currentVideoUrl) mainWindow?.webContents.send('video', currentVideoUrl); });
 ipcMain.on('video-error', () => { videoPlaying = false; scheduleCheck(5_000); });
 ipcMain.on('playing', (_e, v) => { videoPlaying = !!v; });
 

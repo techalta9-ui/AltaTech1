@@ -4,8 +4,7 @@
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@android:color/black"
-    android:keepScreenOn="true">
+    android:background="@android:color/black">
 
     <androidx.media3.ui.PlayerView
         android:id="@+id/playerView"
@@ -39,7 +38,7 @@
             android:layout_height="wrap_content"
             android:layout_gravity="bottom|center_horizontal"
             android:layout_marginBottom="24dp"
-            android:text="ღამის რეჟიმი · რეკლამა ჩაირთვება 10:00-ზე"
+            android:text="ღამის რეჟიმი"
             android:textColor="#33FFFFFF"
             android:textSize="12sp" />
     </FrameLayout>
@@ -102,5 +101,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
             android:text="@string/setup_button" />
+        <Button android:id="@+id/powerSetup" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="გაღვიძების პარამეტრები" />
+        <Button android:id="@+id/skipSetup" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="გაგრძელება Accessibility-ის გარეშე" />
     </LinearLayout>
 </FrameLayout>

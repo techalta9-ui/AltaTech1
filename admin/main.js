@@ -23,7 +23,7 @@ function createWindow() {
     }
   });
   win.setMenu(null);
-  win.loadFile(path.join(__dirname, 'web', 'index.html'));
+  win.loadFile(path.join(__dirname, 'web', 'index.html'), { query: { version: app.getVersion() } });
   win.webContents.on('will-navigate', (e, url) => { e.preventDefault(); if (/^https:/.test(url)) shell.openExternal(url); });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
 }

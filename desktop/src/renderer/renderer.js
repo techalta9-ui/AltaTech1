@@ -6,7 +6,16 @@ video.defaultMuted = true;
 video.volume = 0;
 video.loop = true;
 
+let sleeping = false;
+window.kiosk.onSleep((value) => {
+  sleeping = value;
+  document.body.style.visibility = value ? 'hidden' : '';
+  document.documentElement.style.background = 'black';
+  if (value) { video.pause(); window.kiosk.playing(false); }
+  else if (video.dataset.src) play();
+});
 function play() {
+  if (sleeping) return;
   video.muted = true;
   const p = video.play();
   if (p && p.catch) p.catch(() => setTimeout(play, 1000));

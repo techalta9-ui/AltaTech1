@@ -21,7 +21,7 @@ object Heartbeat {
     private val executor = Executors.newSingleThreadExecutor()
 
     @SuppressLint("HardwareIds")
-    private fun deviceId(c: Context): String =
+    fun deviceId(c: Context): String =
         "android-" + (Settings.Secure.getString(c.contentResolver, Settings.Secure.ANDROID_ID) ?: "unknown")
 
     private fun deviceName(c: Context): String {
@@ -39,14 +39,15 @@ object Heartbeat {
 
     fun send(context: Context) {
         val c = context.applicationContext
-        val playing = MainActivity.visible
+        val playing = MainActivity.visible && !Schedule.isNight(c)
         executor.execute {
             try {
                 val id = deviceId(c)
                 val body = JSONObject()
                     .put("id", id)
                     .put("name", deviceName(c))
-                    .put("platform", "Android")
+                    .put("platform", if (c.packageManager.hasSystemFeature("android.software.leanback") ||
+                        (c.resources.configuration.uiMode and 15) == 4) "Android TV Box" else "Android")
                     .put("online", true)
                     .put("playing", playing)
                     .put("video", videoName(c) ?: JSONObject.NULL)
