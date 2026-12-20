@@ -16,3 +16,12 @@ const ua = navigator.userAgent;
 const os = /Android TV|GoogleTV|SmartTV|AFT\w+/.test(ua) ? 'tv' :
   /Android/.test(ua) ? 'android' : /Windows/.test(ua) ? 'windows' : /Linux/.test(ua) ? 'linux' : '';
 if (os) document.querySelector('[data-os="'+os+'"]').classList.add('match');
+
+function openGuide() {
+  if (location.hash !== '#guide') return;
+  const guide = document.getElementById('guide');
+  guide.open = true;
+  guide.scrollIntoView({block:'start'});
+}
+window.addEventListener('hashchange',openGuide);
+openGuide();

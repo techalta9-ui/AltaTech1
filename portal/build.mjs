@@ -7,7 +7,7 @@ const read = name => readFileSync('admin/web/'+name,'utf8');
 copyFileSync('admin/web/language.js','public/admin/language.js');
 const html = read('index.html')
   .replace('<title>', '<link rel="icon" href="/mark.svg"><title>')
-  .replace(/<footer>.*?<\/footer>/s,'<footer><a href="/">SmartClick · Downloads</a></footer>')
+  .replace(/<footer>.*?<\/footer>/s,'<footer><a href="/">SmartClick · Downloads</a> · <a href="/#guide">ინსტრუქცია / Guide</a></footer>')
   .replace('<script src="app.js">','<script src="config.js"></script><script src="app.js">')
 ;
 writeFileSync('public/admin/index.html',html);
