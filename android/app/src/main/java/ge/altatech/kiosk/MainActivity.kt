@@ -151,7 +151,7 @@ class MainActivity : AppCompatActivity() {
         KioskAccessibilityService.instance?.stopTimer()
         hideSystemUi()
         // სერვისი ჩართული არ არის → ვაჩვენებთ ჩართვის ინსტრუქციას
-        setup.visibility = if (KioskAccessibilityService.isEnabled(this) || getSharedPreferences("kiosk", 0).getBoolean("skipSetup", false) || packageManager.hasSystemFeature("android.software.leanback")) View.GONE else View.VISIBLE
+        setup.visibility = if (BuildConfig.BUILD_TYPE == "lite" || KioskAccessibilityService.isEnabled(this) || getSharedPreferences("kiosk", 0).getBoolean("skipSetup", false) || packageManager.hasSystemFeature("android.software.leanback")) View.GONE else View.VISIBLE
         applySchedule()
         if (!night) player?.play()
         Heartbeat.send(this)
@@ -379,10 +379,12 @@ class MainActivity : AppCompatActivity() {
         if (downloading) return
         val info = AppUpdate.check() ?: return
         if (downloading || pendingUpdate == info) return
-        downloading = true
-        try {
-            AppUpdate.download(this, info) {}
-        } finally { downloading = false }
+        if (BuildConfig.BUILD_TYPE != "lite") {
+            downloading = true
+            try {
+                AppUpdate.download(this, info) {}
+            } finally { downloading = false }
+        }
         pendingUpdate = info
         updateText.text = "ხელმისაწვდომია განახლება (v${info.versionName})"
         updateBar.visibility = View.VISIBLE
@@ -391,6 +393,11 @@ class MainActivity : AppCompatActivity() {
     private fun onUpdateClicked() {
         val info = pendingUpdate ?: return
         if (downloading) return
+        if (BuildConfig.BUILD_TYPE == "lite") {
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.apkUrl))) }
+                .onFailure { updateText.text = "გახსენით AltaKiosk Lite-ის ბმული ბრაუზერში" }
+            return
+        }
         if (!AppUpdate.canInstall(this)) {
             updateText.text = "ჩართეთ „ინსტალაციის ნებართვა“ და ისევ დააჭირეთ"
             pauseReturnUntil = SystemClock.elapsedRealtime() + 3 * 60_000

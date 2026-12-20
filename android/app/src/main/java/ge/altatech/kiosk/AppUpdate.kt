@@ -47,7 +47,8 @@ object AppUpdate {
                 if (code <= BuildConfig.VERSION_CODE) return@withContext null
                 val digest = j.optString("sha256")
                 if (!Regex("[a-f0-9]{64}").matches(digest)) return@withContext null
-                Info(code, j.optString("versionName", code.toString()), "$BASE/AltaKiosk.apk", digest)
+                val apk = if (BuildConfig.BUILD_TYPE == "lite") "AltaKiosk-Lite.apk" else "AltaKiosk.apk"
+                Info(code, j.optString("versionName", code.toString()), "$BASE/$apk", digest)
             } finally { c.disconnect() }
         } catch (_: Exception) { null }
     }

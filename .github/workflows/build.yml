@@ -111,10 +111,11 @@ jobs:
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          gradle :app:assembleRelease :admin:assembleRelease --no-daemon \
+          gradle :app:assembleRelease :app:assembleLite :admin:assembleRelease --no-daemon \
             -PappVersionCode=${{ github.run_number }} -PappVersionName="$APP_VERSION"
           mkdir -p out-app out-admin
           cp app/build/outputs/apk/release/app-release.apk out-app/AltaKiosk.apk
+          cp app/build/outputs/apk/lite/app-lite.apk out-app/AltaKiosk-Lite.apk
           cp out-app/AltaKiosk.apk out-app/AltaKiosk-TV.apk
           cp admin/build/outputs/apk/release/admin-release.apk out-admin/AltaKiosk-Admin.apk
           if [ "$SIGNED" = "1" ]; then
@@ -147,10 +148,12 @@ jobs:
 
       - name: Publish to release "app-latest"
         run: |
-          for file in android-version.json admin-version.json AltaKiosk.apk AltaKiosk-TV.apk AltaKiosk-Admin.apk AltaKiosk-Admin-Setup.exe "AltaKiosk-Setup-$APP_VERSION.exe" latest.yml latest-linux.yml AltaKiosk-x86_64.AppImage "AltaKiosk-$APP_VERSION-amd64.deb"; do
+          for file in android-version.json admin-version.json AltaKiosk-Lite.apk AltaKiosk.apk AltaKiosk-TV.apk AltaKiosk-Admin.apk AltaKiosk-Admin-Setup.exe "AltaKiosk-Setup-$APP_VERSION.exe" latest.yml latest-linux.yml AltaKiosk-x86_64.AppImage "AltaKiosk-$APP_VERSION-amd64.deb"; do
             test -s "artifacts/$file" || { echo "::error::Missing release asset $file"; exit 1; }
           done
           cmp artifacts/AltaKiosk.apk artifacts/AltaKiosk-TV.apk
+          cp "artifacts/AltaKiosk-Setup-$APP_VERSION.exe" artifacts/AltaKiosk-Windows.exe
+          cp "artifacts/AltaKiosk-$APP_VERSION-amd64.deb" artifacts/AltaKiosk-Linux.deb
           if ! gh release view app-latest -R "$REPO" >/dev/null 2>&1; then
             gh release create app-latest -R "$REPO" --prerelease --latest=false --target "$GITHUB_SHA" \
               --title "AltaKiosk აპლიკაციები" --notes "იტვირთება…"
@@ -177,6 +180,7 @@ jobs:
           |---|---|
           | AltaKiosk-Setup-$APP_VERSION.exe | Windows კიოსკი |
           | AltaKiosk-x86_64.AppImage / .deb | Linux კიოსკი |
+          | AltaKiosk-Lite.apk | Android · განახლება ბრაუზერიდან, Accessibility-ის გარეშე |
           | AltaKiosk-TV.apk | Android TV Box (universal APK) |
           | AltaKiosk.apk | Android კიოსკი |
           | AltaKiosk-Admin-Setup.exe | Admin — Windows |

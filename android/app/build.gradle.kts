@@ -59,6 +59,10 @@ android {
             signingConfig = if (releaseKeystore != null) signingConfigs.getByName("release")
                             else signingConfigs.getByName("debug")
         }
+        create("lite") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
