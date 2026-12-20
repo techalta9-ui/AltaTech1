@@ -3,7 +3,7 @@
     "rules": "database.rules.json"
   },
   "hosting": {
-    "site": "smartclick",
+    "site": "smartclickge",
     "public": "public",
     "ignore": [
       "**/.*"
