@@ -16,3 +16,11 @@ test('overnight playback', () => {
 test('invalid or ambiguous windows', () => {
   for (const sleep of ['24:00','09:60','9:00','10:00',null]) assert.ok(!valid({ wake:'10:00', sleep }));
 });
+test('remote playback expires 15 minutes after request, including offline time', () => {
+  const { activeRequest } = require('../desktop/src/schedule');
+  const t = Date.now();
+  assert.equal(activeRequest(t, t+899999),true);
+  assert.equal(activeRequest(t, t+900000),false);
+  assert.equal(activeRequest(t+60000, t),false);
+  assert.equal(activeRequest(null,t),false);
+});

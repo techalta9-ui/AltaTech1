@@ -47,6 +47,8 @@ import java.io.File
 class MainActivity : AppCompatActivity() {
 
     companion object {
+        @Volatile var videoPlaying = false
+            private set
         @Volatile var visible = false
             private set
         /** განახლების ინსტალაციის / ნებართვის ეკრანი ღიაა — რეკლამა ამ დრომდე არ ბრუნდება */
@@ -180,6 +182,14 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- სამუშაო გრაფიკი (თბილისის დროით) ----------
     /** 22:00–10:00: ვიდეო ჩერდება, ეკრანი შავია და სიკაშკაშე 0 — სისტემა ეკრანს თავისით აძინებს. */
+    fun resumeAd() {
+        if (Schedule.isNight(this) || !Prefs.enabled(this)) return
+        player?.apply {
+            if (playbackState == Player.STATE_IDLE) prepare()
+            play()
+        }
+    }
+
     fun applySchedule() {
         val n = Schedule.isNight(this) && Prefs.enabled(this)
         if (n == night && n == (nightView.visibility == View.VISIBLE)) return
@@ -203,6 +213,7 @@ class MainActivity : AppCompatActivity() {
         super.onStop()
         updateJob?.cancel()
         stopService(Intent(this, PlaybackService::class.java))
+        videoPlaying = false
         player?.release()
         player = null
         currentFile = null
@@ -223,6 +234,7 @@ class MainActivity : AppCompatActivity() {
                     playerView.postDelayed({ currentFile?.let { f -> currentFile = null; play(f) } }, 3000)
                 }
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    videoPlaying = isPlaying
                     val service = Intent(this@MainActivity, PlaybackService::class.java)
                     if (isPlaying && visible) {
                         status.visibility = View.GONE

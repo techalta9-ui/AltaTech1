@@ -11,11 +11,15 @@ function asleep({ wake, sleep }, utc = Date.now()) {
   return wake < sleep ? t < wake || t >= sleep : t >= sleep && t < wake;
 }
 
+function activeRequest(stamp, now = Date.now()) {
+  return Number.isSafeInteger(stamp) && stamp <= now + 30000 && now < stamp + 900000;
+}
 function startSchedule(onChange) {
   const { app, powerMonitor, net } = require('electron');
   const { deviceId } = require('./heartbeat');
   const url = require('./config').FIREBASE_URL + '/schedules/' + encodeURIComponent(deviceId()) + '.json';
   const file = path.join(app.getPath('userData'), 'schedule.json');
+  let requestedAt = 0;
   let hours = defaults, last, registered, pending = false;
   try {
     const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -34,7 +38,7 @@ function startSchedule(onChange) {
       });
   }
   function tick(force = false) {
-    const next = asleep(hours);
+    const next = !activeRequest(requestedAt) && asleep(hours);
     if (force || next !== last) onChange(next);
     last = next;
   }
@@ -46,48 +50,57 @@ function startSchedule(onChange) {
     register();
     tick();
   }
-  let controller, retry;
-  async function stream() {
-    clearTimeout(retry);
-    controller?.abort();
-    const active = controller = new AbortController();
-    let timer;
-    function reset() {
-      clearTimeout(timer);
-      timer = setTimeout(() => active.abort(), 90000);
-    }
-    try {
-      reset();
-      const res = await net.fetch(url, { headers: { Accept: 'text/event-stream' }, signal: active.signal });
-      if (!res.ok) throw Error('Schedule HTTP ' + res.status);
-      let buffer = '';
-      const decoder = new TextDecoder();
-      const reader = res.body.getReader();
-      while (controller === active) {
-        const { done, value } = await reader.read();
-        if (done || active.signal.aborted) break;
-        reset();
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop();
-        for (const line of lines) {
-          if (!line.startsWith('data:')) continue;
-          const msg = JSON.parse(line.slice(5));
-          if (msg?.path === '/') apply(msg.data);
-        }
+  function watch(endpoint, handle) {
+    let controller, retry;
+    async function stream() {
+      clearTimeout(retry);
+      controller?.abort();
+      const active = controller = new AbortController();
+      let timer;
+      function reset() {
+        clearTimeout(timer);
+        timer = setTimeout(() => active.abort(), 90000);
       }
-    } catch (e) { console.warn(e.message); }
-    finally {
-      clearTimeout(timer);
-      active.abort();
-      if (controller === active) retry = setTimeout(stream, 30000);
+      try {
+        reset();
+        const res = await net.fetch(endpoint, { headers: { Accept: 'text/event-stream' }, signal: active.signal });
+        if (!res.ok) throw Error('Schedule HTTP ' + res.status);
+        let buffer = '';
+        const decoder = new TextDecoder();
+        const reader = res.body.getReader();
+        while (controller === active) {
+          const { done, value } = await reader.read();
+          if (done || active.signal.aborted) break;
+          reset();
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop();
+          for (const line of lines) {
+            if (!line.startsWith('data:')) continue;
+            const msg = JSON.parse(line.slice(5));
+            if (msg?.path === '/') handle(msg.data);
+          }
+        }
+      } catch (e) { console.warn(e.message); }
+      finally {
+        clearTimeout(timer);
+        active.abort();
+        if (controller === active) retry = setTimeout(stream, 30000);
+      }
     }
+    stream();
+    powerMonitor.on('resume', stream);
   }
   tick();
   register();
-  stream();
+  watch(url, apply);
+  watch(url.replace('/schedules/', '/playRequests/'), stamp => {
+    if (!activeRequest(stamp) || stamp <= requestedAt) return;
+    requestedAt = stamp;
+    tick(true);
+  });
   setInterval(tick, 1000);
   setInterval(register, 300000);
-  powerMonitor.on('resume', () => { tick(true); stream(); });
+  powerMonitor.on('resume', () => tick(true));
 }
-module.exports = { valid, asleep, startSchedule };
+module.exports = { valid, asleep, activeRequest, startSchedule };

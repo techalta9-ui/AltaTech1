@@ -62,7 +62,15 @@ object Schedule {
         return if (t < 0) t + DAY_MS else t
     }
 
+    const val PLAY_WINDOW = 900000L
+    private fun remaining(c: Context): Long {
+        val stamp = c.getSharedPreferences("kiosk", 0).getLong("playRequest", 0L)
+        val age = nowUtc(c) - stamp
+        return if (age in -30000L until PLAY_WINDOW) PLAY_WINDOW - age else 0L
+    }
+
     fun isNight(context: Context): Boolean {
+        if (remaining(context) > 0) return false
         val t = (tbilisiMsOfDay(context) / 60000).toInt()
         val w = wake(context)
         val s = sleep(context)
@@ -90,6 +98,8 @@ object Schedule {
     /** ორივე მაღვიძარას დაყენება. ELAPSED_REALTIME — მოწყობილობის (შესაძლოა არეული) საათისგან დამოუკიდებლად. */
     fun scheduleAlarms(context: Context) {
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val left = remaining(context)
+        if (left > 0) set(am, left, pi(context, ACTION_SLEEP, 2202))
         set(am, msUntil(context, sleep(context)), pi(context, ACTION_SLEEP, 2201))
         set(am, msUntil(context, wake(context)), pi(context, ACTION_WAKE, 1001))
     }

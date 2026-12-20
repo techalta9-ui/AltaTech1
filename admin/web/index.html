@@ -57,40 +57,72 @@
     #editor input, #editor button { margin: 5px 0 }
     #upgrade a { color: var(--accent) }
   </style>
+  <link rel="stylesheet" href="dashboard.css">
 </head>
 <body>
   <header>
+    <svg class="brand" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#5fe2c5"/><path d="M9 29L19 9H23L32 29H26L21 17L15 29Z" fill="#102330"/><circle cx="20.5" cy="27" r="2.6" fill="#102330"/></svg>
     <h1>Alta<span>Kiosk</span> Admin</h1>
-    <span id="live" class="tag">…</span>
+    <span id="live" class="tag" hidden>…</span>
+    <button id="language" type="button" aria-label="Language">EN</button>
   </header>
+  <div class="updates">
+    <div id="upgrade" hidden><a id="download">ხელმისაწვდომია ახალი ვერსია</a></div>
+  </div>
+  <form id="signIn" class="card">
+    <div class="art" aria-hidden="true">
+      <svg viewBox="0 0 340 132" fill="none">
+        <defs><linearGradient id="sky" x2="1" y2="1"><stop stop-color="#6068e8"/><stop offset="1" stop-color="#183150"/></linearGradient></defs>
+        <g stroke="#6082ad" stroke-width="1" opacity=".55" stroke-dasharray="3 5"><path d="M8 67H335M170 0V132"/><ellipse cx="170" cy="68" rx="148" ry="51"/></g>
+        <path d="M170 102v14m-24 0h48" stroke="#7fa0c5" stroke-width="5" stroke-linecap="round"/>
+        <rect x="88" y="16" width="164" height="88" rx="10" fill="#10192e" stroke="#97b0f5" stroke-width="2"/>
+        <rect x="94" y="22" width="152" height="76" rx="6" fill="url(#sky)"/>
+        <path d="M94 78Q150 103 189 57T246 32V98H94Z" fill="#38d8be" opacity=".46"/>
+        <circle cx="170" cy="60" r="22" fill="#101c37" fill-opacity=".88"/><path d="M164 49L181 60L164 71Z" fill="#79f6d4"/>
+        <g fill="#162842" stroke="#73e5cd" stroke-width="2"><rect x="59" y="54" width="37" height="65" rx="7"/><rect x="233" y="65" width="71" height="47" rx="6"/></g>
+        <path d="M73 111H82M246 94L262 80L272 90L281 83L293 97" stroke="#63e6c6" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="47" cy="37" r="4" fill="#76e9cd"/><circle cx="282" cy="29" r="5" fill="#989bff"/>
+      </svg>
+    </div>
+    <h2>მართვის პანელი</h2><p class="hint">შედი ადმინისტრატორის ანგარიშით</p>
+    <label>ელფოსტა<input type="email" id="email" autocomplete="username" required placeholder="name@example.com"></label>
+    <label>პაროლი<input type="password" id="pass" autocomplete="current-password" required placeholder="••••••••"></label>
+    <details id="project" open><summary>Firebase · პროექტის პარამეტრები</summary>
+      <label>Web API Key<input type="text" id="apiKey" autocomplete="off" placeholder="Firebase Web API Key"></label>
+      <small>გასაღები შეინახება ამ მოწყობილობაზე.</small>
+    </details>
+    <button class="btn" id="enter" type="submit">შესვლა</button>
+    <div id="authMsg" role="alert"></div>
+  </form>
+  <div id="workspace" hidden>
   <nav>
     <button data-tab="devices" class="active">მოწყობილობები</button>
     <button data-tab="upload">ვიდეოს ატვირთვა</button>
     <button data-tab="settings">პარამეტრები</button>
   </nav>
   <main>
-    <div id="upgrade" hidden><a id="download">ხელმისაწვდომია ახალი ვერსია</a></div>
     <section id="devices" class="active">
+      <div class="headline"><h2>მოწყობილობები <span id="total">0</span></h2><small>თბილისი · UTC+4</small></div>
       <div class="summary">
-        <div class="stat"><b id="sOnline">0</b><small>Online</small></div>
-        <div class="stat"><b id="sOffline">0</b><small>Offline</small></div>
-        <div class="stat"><b id="sPlaying">0</b><small>რეკლამა ეშვება</small></div>
+        <div class="stat"><b id="sOnline">0</b><small>ონლაინ</small></div>
+        <div class="stat"><b id="sOffline">0</b><small>ოფლაინ</small></div>
+        <div class="stat"><b id="sPlaying">0</b><small>აჩვენებს</small></div>
       </div>
-      <label>პლატფორმა <select id="platform">
+      <div class="controls"><label>პლატფორმა <select id="platform">
         <option value="">ყველა</option><option value="Android">Android · ტელეფონი / პლანშეტი</option>
         <option>Android TV Box</option><option>Windows</option><option>Linux</option>
       </select></label>
+        <button type="button" class="btn" id="groupHours" disabled>საერთო განრიგი</button>
+      </div>
       <form id="editor" hidden>
-        <strong id="target"></strong> · თბილისი<br>
+        <strong id="target"></strong><p id="scope" class="hint"></p>
+        <div class="times">
         <label>გაღვიძება <input type="time" id="wake" required></label>
-        <label>ძილი <input type="time" id="sleep" required></label>
-        <details id="login" open><summary>Firebase Admin</summary>
-          <input type="text" id="apiKey" placeholder="Firebase Web API Key" autocomplete="off">
-          <input type="email" id="email" placeholder="Email" autocomplete="username">
-          <input type="password" id="pass" placeholder="პაროლი" autocomplete="current-password">
-        </details>
-        <button id="saveHours" type="submit">შენახვა</button>
-        <button type="button" id="closeHours">დახურვა</button>
+        <label>დაძინება <input type="time" id="sleep" required></label>
+        </div>
+        <label id="confirmRow" hidden><input type="checkbox" id="confirmGroup"> <span id="confirmation"></span></label>
+        <button class="btn" id="saveHours" type="submit">შენახვა</button>
+        <button class="btn secondary" type="button" id="closeHours">დახურვა</button>
         <div id="hoursMsg" role="status"></div>
       </form>
       <div id="list" style="margin-top:12px" class="list"><div class="empty">იტვირთება…</div></div>
@@ -105,22 +137,24 @@
         <div class="progress" id="prog"><div></div></div>
         <div id="upMsg" class="msg"></div>
       </div>
-      <p class="hint">ვიდეო აიტვირთება ბოლო (Latest) Release-ში სახელით <b>video.mp4</b> და ძველს ჩაანაცვლებს.
-        ყველა მოწყობილობა ≤10 წუთში თავად ჩამოტვირთავს.</p>
+      <p class="hint">ვიდეო ჩაანაცვლებს video.mp4-ს. კიოსკები მას მომდევნო შემოწმებისას ჩამოტვირთავენ.</p>
     </section>
 
     <section id="settings">
+      <div class="card account"><b id="account"></b><button class="btn secondary" id="logout">გასვლა</button></div>
       <div class="card">
         <label>GitHub Personal Access Token</label>
-        <input id="token" type="password" placeholder="github_pat_… ან ghp_…" autocomplete="off" />
+        <input id="token" type="password" placeholder="github_pat_… / ghp_…" autocomplete="off" />
         <button id="saveToken" class="btn">შენახვა და შემოწმება</button>
         <button id="clearToken" class="btn secondary">წაშლა</button>
         <div id="tokMsg" class="msg"></div>
       </div>
-      <p class="hint">Token ინახება მხოლოდ ამ მოწყობილობაზე. საჭიროა მხოლოდ ვიდეოს ასატვირთად —
-        მონიტორინგი Token-ის გარეშეც მუშაობს.</p>
+      <p class="hint">GitHub Token მხოლოდ ვიდეოს ასატვირთად გჭირდება. ის ამ მოწყობილობაზე ინახება.</p>
     </section>
   </main>
+  </div>
+  <footer><span id="version"></span><button id="checkUpdate">განახლების შემოწმება</button><span id="updateStatus" role="status"></span></footer>
+  <script src="language.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

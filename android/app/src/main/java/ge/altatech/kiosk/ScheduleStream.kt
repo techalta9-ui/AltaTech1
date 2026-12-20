@@ -16,8 +16,30 @@ object ScheduleStream {
     fun start(context: Context) {
         if (!started.compareAndSet(false, true)) return
         val c = context.applicationContext
+        watch(c, "schedules") { receive(c, it) }
+        watch(c, "playRequests") { msg ->
+            if (msg.optString("path") == "/") {
+                val stamp = msg.optLong("data", 0L)
+                Handler(Looper.getMainLooper()).post { playNow(c, stamp) }
+            }
+        }
+    }
+
+    private fun playNow(c: Context, stamp: Long) {
+        if (!Prefs.enabled(c)) return
+        val prefs = c.getSharedPreferences("kiosk", 0)
+        val age = Schedule.nowUtc(c) - stamp
+        if (age !in -30000L until Schedule.PLAY_WINDOW || stamp <= prefs.getLong("playRequest", 0L)) return
+        prefs.edit().putLong("playRequest", stamp).apply()
+        Schedule.scheduleAlarms(c)
+        MainActivity.current?.applySchedule()
+        ScheduleReceiver().wakeAndPlay(c)
+        MainActivity.current?.resumeAd()
+    }
+
+    private fun watch(c: Context, path: String, handle: (JSONObject) -> Unit) {
         Thread {
-            val url = URL("${Heartbeat.FIREBASE_URL}/schedules/${Heartbeat.deviceId(c)}.json")
+            val url = URL("${Heartbeat.FIREBASE_URL}/$path/${Heartbeat.deviceId(c)}.json")
             while (true) {
                 try {
                     val conn = url.openConnection() as HttpURLConnection
@@ -28,7 +50,7 @@ object ScheduleStream {
                         conn.inputStream.bufferedReader().useLines { lines ->
                             lines.filter { it.startsWith("data:") }.forEach { line ->
                                 val raw = line.substringAfter(':').trim()
-                                if (raw.startsWith("{")) receive(c, JSONObject(raw))
+                                if (raw.startsWith("{")) handle(JSONObject(raw))
                             }
                         }
                     } finally { conn.disconnect() }

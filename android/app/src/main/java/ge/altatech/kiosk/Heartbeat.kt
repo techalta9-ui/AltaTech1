@@ -39,7 +39,7 @@ object Heartbeat {
 
     fun send(context: Context) {
         val c = context.applicationContext
-        val playing = MainActivity.visible && !Schedule.isNight(c)
+        val playing = MainActivity.visible && MainActivity.videoPlaying && !Schedule.isNight(c)
         executor.execute {
             try {
                 val id = deviceId(c)

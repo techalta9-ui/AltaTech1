@@ -1,9 +1,9 @@
 {
   "rules": {
     "devices": {
-      ".read": true,
+      ".read": "auth != null && root.child('scheduleAdmins').child(auth.uid).val() === true",
       "$id": {
-        ".write": true,
+        ".write": "newData.exists() || (auth != null && root.child('scheduleAdmins').child(auth.uid).val() === true)",
         ".validate": "newData.hasChildren(['id', 'platform', 'lastSeen']) || !newData.exists()"
       }
     },
@@ -23,6 +23,18 @@
         "$other": {
           ".validate": false
         }
+      }
+    },
+    "playRequests": {
+      "$id": {
+        ".read": true,
+        ".write": "auth != null && root.child('scheduleAdmins').child(auth.uid).val() === true",
+        ".validate": "newData.isNumber() && newData.val() == now"
+      }
+    },
+    "scheduleAdmins": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid"
       }
     }
   }
